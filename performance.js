@@ -6,9 +6,9 @@
   const rows=[];
   (db.sessions||[]).forEach(session=>(session.exercises||[]).forEach(entry=>{
    const ex=db.exercises.find(x=>x.id===entry.exerciseId);if(!ex)return;
-   (entry.sets||[]).filter(set=>set.done).forEach(set=>{
+   (entry.sets||[]).filter(set=>set.done&&set.type!=="Warm-up").forEach(set=>{
     const weight=Number(set.weight)||0,reps=Number(set.reps)||0;
-    if(reps>0)rows.push({exerciseId:ex.id,name:ex.name,muscle:ex.muscle||'Other',weight,reps,date:session.date||'',session:session.name||'Workout'});
+    if(reps>0)rows.push({exerciseId:ex.id,name:ex.name,muscle:ex.muscle||'Other',weight,reps,date:session.date||'',session:session.name||'Workout',unit:set.unit||'reps',perSide:!!set.perSide});
    });
   }));
   return rows.sort((a,b)=>a.date.localeCompare(b.date));
@@ -23,6 +23,7 @@
   });
   return grouped;
  }
+ function quantityLabel(r){return r.reps+" "+(r.unit==="seconds"?(r.perSide?"sec/side":"sec"):(r.perSide?"reps/side":"reps"));}
  function renderCentre(){
   const page=$('#progressPage');if(!page)return;
   let panel=$('#performanceCentre');
@@ -33,8 +34,8 @@
   const allRecords=ids.map(id=>grouped[id][grouped[id].length-1]).sort((a,b)=>b.date.localeCompare(a.date));
   const best=allRecords.slice().sort((a,b)=>b.weight-a.weight||b.reps-a.reps)[0];
   const total=allRecords.length;const todayKey=(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');})();
-  const recent=allRecords.slice(0,5).map(r=>'<div class="pr-record-row"><div><b>'+clean(r.name)+'</b><small>'+clean(r.date)+' · '+r.reps+' reps</small></div><strong>'+(r.weight>0?r.weight+' '+clean(db.profile.unit||'kg'):'Bodyweight')+'</strong></div>').join('');
-  panel.innerHTML='<div class="section-heading"><h2>Performance centre</h2><span>PERSONAL RECORDS</span></div><div class="pr-overview"><div><b>'+total+'</b><small>EXERCISES WITH RECORDS</small></div><div><b>'+rows.length+'</b><small>COMPLETED SETS LOGGED</small></div><div><b>'+allRecords.filter(r=>r.date===todayKey).length+'</b><small>RECORDS SET TODAY</small></div></div><div class="panel pr-feature"><div class="pr-feature-label">TOP LOGGED PERFORMANCE</div>'+(best?'<h3>'+clean(best.name)+'</h3><strong>'+(best.weight>0?best.weight+' '+clean(db.profile.unit||'kg'):'Bodyweight')+' × '+best.reps+'</strong><p>'+clean(best.date)+' · Based on your saved completed sets</p>':'<h3>No records yet</h3><p>Complete and save a workout with reps logged to start building your records.</p>')+'</div><div class="panel pr-exercise-panel"><label class="field-label" for="prExercise">CHOOSE AN EXERCISE</label><select id="prExercise" class="search">'+options+'</select><div id="prExerciseDetail"></div></div><div class="panel pr-recent"><div class="section-heading"><h2>Latest exercise records</h2><span>ALL TIME</span></div>'+(recent||'<div class="empty">Your records will appear here after you save completed sets.</div>')+'</div><p class="muted pr-note">Records reflect what you have logged, not a target to chase. Compare like-for-like entries and keep your coach's prescribed training and recovery plan as the priority.</p>';
+  const recent=allRecords.slice(0,5).map(r=>'<div class="pr-record-row"><div><b>'+clean(r.name)+'</b><small>'+clean(r.date)+' · '+quantityLabel(r)+'</small></div><strong>'+(r.weight>0?r.weight+' '+clean(db.profile.unit||'kg'):'Bodyweight')+'</strong></div>').join('');
+  panel.innerHTML='<div class="section-heading"><h2>Performance centre</h2><span>PERSONAL RECORDS</span></div><div class="pr-overview"><div><b>'+total+'</b><small>EXERCISES WITH RECORDS</small></div><div><b>'+rows.length+'</b><small>COMPLETED SETS LOGGED</small></div><div><b>'+allRecords.filter(r=>r.date===todayKey).length+'</b><small>RECORDS SET TODAY</small></div></div><div class="panel pr-feature"><div class="pr-feature-label">TOP LOGGED PERFORMANCE</div>'+(best?'<h3>'+clean(best.name)+'</h3><strong>'+(best.weight>0?best.weight+' '+clean(db.profile.unit||'kg'):'Bodyweight')+' · '+quantityLabel(best)+'</strong><p>'+clean(best.date)+' · Based on your saved completed sets</p>':'<h3>No records yet</h3><p>Complete and save a workout with reps logged to start building your records.</p>')+'</div><div class="panel pr-exercise-panel"><label class="field-label" for="prExercise">CHOOSE AN EXERCISE</label><select id="prExercise" class="search">'+options+'</select><div id="prExerciseDetail"></div></div><div class="panel pr-recent"><div class="section-heading"><h2>Latest exercise records</h2><span>ALL TIME</span></div>'+(recent||'<div class="empty">Your records will appear here after you save completed sets.</div>')+'</div><p class="muted pr-note">Records reflect completed working sets. Reps or seconds are shown according to the exercise entry, and warm-up sets are excluded.</p>';
   const select=$('#prExercise');if(select){select.value=selected;select.onchange=()=>detail(select.value);}
   detail(selected);
  }
@@ -44,9 +45,9 @@
   if(!rows.length){target.innerHTML='<div class="empty">No saved completed sets for this exercise yet.</div>';return;}
   const ex=db.exercises.find(x=>x.id===id),best=rows.reduce((a,b)=>!a||b.weight>a.weight||(b.weight===a.weight&&b.reps>a.reps)?b:a,null);
   const grouped=recordsFor(rows),progress=grouped[id]||[];
-  const timeline=progress.slice(-8).map((r,i)=>'<div class="pr-timeline-row"><span>'+(i+1)+'</span><div><b>'+(r.weight>0?r.weight+' '+clean(db.profile.unit||'kg'):'Bodyweight')+' × '+r.reps+'</b><small>'+clean(r.date)+'</small></div><em>NEW BEST</em></div>').join('');
+  const timeline=progress.slice(-8).map((r,i)=>'<div class="pr-timeline-row"><span>'+(i+1)+'</span><div><b>'+(r.weight>0?r.weight+' '+clean(db.profile.unit||'kg'):'Bodyweight')+' · '+quantityLabel(r)+'</b><small>'+clean(r.date)+'</small></div><em>NEW BEST</em></div>').join('');
   const latest=progress[progress.length-1];
-  target.innerHTML='<div class="pr-detail-head"><div><b>'+clean(ex?.name||'Exercise')+'</b><small>'+clean(ex?.muscle||'')+'</small></div><span>BEST LOGGED</span></div><div class="pr-best-number">'+(best.weight>0?best.weight+' '+clean(db.profile.unit||'kg'):'Bodyweight')+' <small>× '+best.reps+' reps</small></div><p class="muted pr-last-improved">Last improved: '+clean(latest?.date||'—')+'</p><div class="pr-timeline">'+timeline+'</div><p class="muted pr-note">Only entries that exceed your previous logged best are shown. A higher weight takes priority; reps break ties at the same weight.</p>';
+  target.innerHTML='<div class="pr-detail-head"><div><b>'+clean(ex?.name||'Exercise')+'</b><small>'+clean(ex?.muscle||'')+'</small></div><span>BEST LOGGED</span></div><div class="pr-best-number">'+(best.weight>0?best.weight+' '+clean(db.profile.unit||'kg'):'Bodyweight')+' <small>· '+quantityLabel(best)+'</small></div><p class="muted pr-last-improved">Last improved: '+clean(latest?.date||'—')+'</p><div class="pr-timeline">'+timeline+'</div><p class="muted pr-note">Only entries that exceed your previous logged best are shown. A higher logged load takes priority; reps or seconds break ties.</p>';
  }
  const baseRender=render;render=function(){baseRender();renderCentre();};
  renderCentre();

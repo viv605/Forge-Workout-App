@@ -92,9 +92,9 @@
       $("#activateAdaptivePlan").onclick=()=>{
         if(!confirm("Save this programme and make it active for the next 14 days? It is a good idea to show the plan to your coach first."))return;
         const p=db.coachProgram;
-        if(p.active&&p.startDate)p.history.push({startDate:p.startDate,endDate:new Date(Date.now()-86400000).toISOString().slice(0,10),cycle:p.cycle||1,programName:p.programName||"Coach programme",plan:p.plan||null});
+        if(p.active&&p.startDate)p.history.push({startDate:p.startDate,endDate:new Date(Date.now()-86400000).toISOString().slice(0,10),cycle:p.cycle||1,programName:p.programName||"Coach programme",plan:p.plan||null,review:p.latestReview||null});
         p.plan=previewPlan;p.programName="Adaptive · "+goal;p.preferences={goal,equipment,days:Number(days)};
-        p.active=true;p.startDate=new Date().getFullYear()+"-"+String(new Date().getMonth()+1).padStart(2,"0")+"-"+String(new Date().getDate()).padStart(2,"0");
+        p.active=true;delete p.reviewSnoozedUntil;p.startDate=new Date().getFullYear()+"-"+String(new Date().getMonth()+1).padStart(2,"0")+"-"+String(new Date().getDate()).padStart(2,"0");
         p.cycle=(p.cycle||0)+1;
         save();closeModal();toast("Your new two-week programme is active");
       };

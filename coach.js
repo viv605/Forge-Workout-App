@@ -42,16 +42,16 @@
       (p.history&&p.history.length?'<div class="adaptive-history"><b>PREVIOUS BLOCKS</b>'+p.history.slice().reverse().map(h=>'<p class="muted">Cycle '+h.cycle+' · '+(h.programName||"Coach programme")+' · '+h.startDate+'</p>').join("")+'</div>':'');
     const activate=()=>{if(!confirm("Start your coach's exact seven-day schedule for 14 days?"))return;db.coachProgram.active=true;db.coachProgram.startDate=localKey(new Date());db.coachProgram.cycle=(db.coachProgram.cycle||0)+1;save();};
     const repeat=()=>{db.coachProgram.history.push({startDate:db.coachProgram.startDate,cycle:db.coachProgram.cycle});activateWithoutConfirm();};
-    const activateWithoutConfirm=()=>{db.coachProgram.startDate=localKey(new Date());db.coachProgram.cycle=(db.coachProgram.cycle||0)+1;db.coachProgram.active=true;save();};
+    const activateWithoutConfirm=()=>{db.coachProgram.startDate=localKey(new Date());db.coachProgram.cycle=(db.coachProgram.cycle||0)+1;db.coachProgram.active=true;delete db.coachProgram.reviewSnoozedUntil;save();};
     if($("#activateCoachPlan"))$("#activateCoachPlan").onclick=activate;
-    if($("#repeatCoachPlan"))$("#repeatCoachPlan").onclick=()=>{db.coachProgram.history.push({startDate:db.coachProgram.startDate,endDate:localKey(new Date()),cycle:db.coachProgram.cycle,programName:db.coachProgram.programName||"Coach programme",plan:db.coachProgram.plan||null});activateWithoutConfirm();};
+    if($("#repeatCoachPlan"))$("#repeatCoachPlan").onclick=()=>{db.coachProgram.history.push({startDate:db.coachProgram.startDate,endDate:localKey(new Date()),cycle:db.coachProgram.cycle,programName:db.coachProgram.programName||"Coach programme",plan:db.coachProgram.plan||null,review:db.coachProgram.latestReview||null});activateWithoutConfirm();};
     if($("#laterCoachPlan"))$("#laterCoachPlan").onclick=()=>toast("Programme review postponed");
     if($("#buildNewProgramme"))$("#buildNewProgramme").onclick=()=>window.openAdaptiveBuilder();
   }
   function startCoachDay(day){
     const exercises=day.items.map(item=>{
       const ex=db.exercises.find(e=>e.name.toLowerCase()===item[0].toLowerCase());
-      return {exerciseId:ex.id,sets:Array.from({length:item[1]},(_,i)=>({weight:"",reps:String(item[2][i]??item[2][item[2].length-1]),done:false,type:"Working",note:item[3]||""}))};
+      return {exerciseId:ex.id,sets:Array.from({length:item[1]},(_,i)=>({weight:"",reps:String(item[2][i]??item[2][item[2].length-1]),done:false,type:"Working",note:item[3]||"",unit:/seconds/i.test(item[3]||"")?"seconds":"reps",perSide:/side|leg/i.test(item[3]||""),target:String(item[2][i]??item[2][item[2].length-1])}))};
     });
     db.active={id:crypto.randomUUID?crypto.randomUUID():"coach-"+Date.now(),name:day.name+" · "+(db.coachProgram.programName||"Coach programme"),started:Date.now(),exercises};
     save();openSession();
@@ -62,7 +62,7 @@
   previousFor=function(exid){
     const text=basePrevious(exid);
     let best=null;
-    db.sessions.forEach(s=>s.exercises.filter(e=>e.exerciseId===exid).forEach(e=>e.sets.filter(x=>x.done&&Number(x.weight)>0).forEach(x=>{if(!best||Number(x.weight)>best.weight)best={weight:Number(x.weight),date:s.date};})));
+    db.sessions.forEach(s=>s.exercises.filter(e=>e.exerciseId===exid).forEach(e=>e.sets.filter(x=>x.done&&x.type!=="Warm-up"&&Number(x.weight)>0).forEach(x=>{if(!best||Number(x.weight)>best.weight)best={weight:Number(x.weight),date:s.date};})));
     return best?text+" · PB "+best.weight+db.profile.unit+" ("+best.date+")":text;
   };
   const baseSessionModal=renderSessionModal;
@@ -74,15 +74,23 @@
       const ended=Date.now(),completed=s.exercises.reduce((n,e)=>n+e.sets.filter(x=>x.done).length,0),duration=Math.max(0,Math.round((ended-s.started)/60000));
       const records=[];
       s.exercises.forEach(e=>{
-        let prior=0;db.sessions.forEach(old=>old.exercises.filter(x=>x.exerciseId===e.exerciseId).forEach(x=>x.sets.filter(z=>z.done&&Number(z.weight)>0).forEach(z=>prior=Math.max(prior,Number(z.weight)))));
-        const max=Math.max(0,...e.sets.filter(x=>x.done).map(x=>Number(x.weight)||0));
-        if(max>prior&&max>0){const ex=db.exercises.find(x=>x.id===e.exerciseId);records.push({name:ex?ex.name:"Exercise",weight:max});}
+        let priorWeight=0,priorQuantity=0;
+        db.sessions.forEach(old=>old.exercises.filter(x=>x.exerciseId===e.exerciseId).forEach(x=>x.sets.filter(z=>z.done&&z.type!=="Warm-up").forEach(z=>{
+          const weight=Number(z.weight)||0,quantity=Number(z.reps)||0;
+          if(weight>priorWeight||(weight===priorWeight&&quantity>priorQuantity)){priorWeight=weight;priorQuantity=quantity;}
+        })));
+        const logged=e.sets.filter(x=>x.done&&x.type!=="Warm-up");
+        const best=logged.reduce((a,z)=>{const weight=Number(z.weight)||0,quantity=Number(z.reps)||0;return !a||weight>a.weight||(weight===a.weight&&quantity>a.quantity)?{weight,quantity,unit:z.unit||"reps",perSide:!!z.perSide}:a;},null);
+        if(best&&(best.weight>priorWeight||(best.weight===priorWeight&&best.quantity>priorQuantity))){
+          const ex=db.exercises.find(x=>x.id===e.exerciseId);
+          records.push({name:ex?ex.name:"Exercise",weight:best.weight,quantity:best.quantity,unit:best.unit,perSide:best.perSide});
+        }
       });
-      db.sessions.push({id:s.id,name:s.name,date:localKey(new Date()),started:s.started,ended,duration,exercises:JSON.parse(JSON.stringify(s.exercises))});
+      db.sessions.push({id:s.id,name:s.name,date:localKey(new Date()),started:s.started,ended,duration,exercises:JSON.parse(JSON.stringify(s.exercises)),notes:s.notes||"",feedback:s.feedback||"",warmupDone:!!s.warmupDone,cooldownDone:!!s.cooldownDone});
       db.active=null;save();closeModal();
       const summary=document.createElement("div");summary.className="modal";
       summary.innerHTML='<div class="eyebrow">SESSION COMPLETE</div><h2>'+s.name.replace(/[&<>]/g,"")+'</h2><div class="stats-grid"><div class="stat-card"><div class="stat-label">DURATION</div><strong>'+duration+'</strong><small>minutes</small></div><div class="stat-card"><div class="stat-label">COMPLETED SETS</div><strong>'+completed+'</strong><small>sets</small></div><div class="stat-card"><div class="stat-label">EXERCISES</div><strong>'+s.exercises.length+'</strong><small>logged</small></div><div class="stat-card"><div class="stat-label">NEW BESTS</div><strong>'+records.length+'</strong><small>personal records</small></div></div>'+
-        (records.length?'<div class="panel"><b>PERSONAL RECORDS</b>'+records.map(r=>'<p class="muted">'+r.name.replace(/[&<>]/g,"")+' — '+r.weight+db.profile.unit+'</p>').join("")+'</div>':'')+'<button class="primary full" id="closeWorkoutSummary">DONE</button>';
+        (records.length?'<div class="panel"><b>PERSONAL RECORDS</b>'+records.map(r=>'<p class="muted">'+r.name.replace(/[&<>]/g,"")+' — '+(r.weight>0?r.weight+db.profile.unit+' · ':'Bodyweight · ')+r.quantity+' '+(r.unit==='seconds'?(r.perSide?'sec/side':'sec'):(r.perSide?'reps/side':'reps'))+'</p>').join("")+'</div>':'')+'<button class="primary full" id="closeWorkoutSummary">DONE</button>';
       $("#modalContent").appendChild(summary);$("#modalBackdrop").classList.remove("hidden");$("#closeWorkoutSummary").onclick=closeModal;
     };
   };
