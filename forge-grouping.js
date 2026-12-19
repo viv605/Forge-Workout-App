@@ -13,6 +13,9 @@
   if(!session||!root||!wrap)return;
   if(lastSessionId!==session.id){selected.clear();lastSessionId=session.id;}
   const entries=session.exercises||[];
+  const groupCounts=new Map();
+  entries.forEach(entry=>{if(entry.groupId)groupCounts.set(entry.groupId,(groupCounts.get(entry.groupId)||0)+1);});
+  entries.forEach(entry=>{if(entry.groupId&&groupCounts.get(entry.groupId)<2){delete entry.groupId;delete entry.groupName;}});
   const groups=groupedEntries();
   const paused=!!session.pausedAt;
   const toolbar=document.createElement("section");
@@ -70,4 +73,4 @@
   });
   refreshSelection();
  };
-})();
+})();\n
