@@ -113,9 +113,9 @@
     const options=alternativesFor(ex);
     const substitute=document.createElement("div");substitute.className="session-substitution";
     substitute.innerHTML='<b>'+esc(ex.equipment)+' UNAVAILABLE</b><p>Possible alternatives — check with your coach before changing the prescribed movement.</p>'+(options.length?'<select class="search">'+options.map(a=>'<option value="'+esc(a.id)+'">'+esc(a.name)+'</option>').join("")+'</select><button type="button" class="secondary full">SWAP FOR THIS SESSION ONLY</button>':'<small>No built-in alternative is listed for this exercise.</small>');
-    if(options.length)substitute.querySelector("button").onclick=()=>{
+    if(options.length)substitute.querySelector("button").onclick=async()=>{
      const choice=options.find(a=>a.id===substitute.querySelector("select").value);if(!choice)return;
-     if(!confirm("Temporarily replace "+ex.name+" with "+choice.name+" for this session? Existing set entries for this exercise will be cleared. Your saved coach programme will not change."))return;
+     if(!await window.forgeConfirm("Temporarily replace "+ex.name+" with "+choice.name+" for this session? Existing set entries for this exercise will be cleared. Your saved coach programme will not change.",{title:"Replace exercise for this session?",confirmLabel:"REPLACE EXERCISE",danger:true}))return;
      entry.exerciseId=choice.id;entry.sets=entry.sets.map(()=>({weight:"",reps:"",target:"",done:false,type:"Working",unit:"reps",perSide:false}));
      saveActive();renderSessionModal();toast("Temporary substitution applied");
     };
