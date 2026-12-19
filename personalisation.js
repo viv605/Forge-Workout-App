@@ -141,7 +141,7 @@
   }
  }
  function syncNavigation(){
-  const tabs=$(".tab");
+  const tabs=$$(".tab");
   tabs.forEach(tab=>{
    const active=tab.classList.contains("active");
    if(active)tab.setAttribute("aria-current","page");else tab.removeAttribute("aria-current");
