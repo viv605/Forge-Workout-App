@@ -32,7 +32,7 @@
     let panel=$("#coachProgramPanel");
     if(!panel){
       panel=document.createElement("div");panel.id="coachProgramPanel";panel.className="panel coach-program-panel";
-      const heading=planner.querySelector(".section-heading");planner.insertBefore(panel,heading);
+      const anchor=planner.querySelector("#scheduleList");planner.insertBefore(panel,anchor);
     }
     const p=db.coachProgram,n=elapsedDays(),due=p.active&&n>=14;
     let status=!p.active?"NOT STARTED":due?"REVIEW DUE":"WEEK "+(Math.floor(n/7)+1)+" · DAY "+(n%7+1);
