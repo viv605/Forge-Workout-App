@@ -297,9 +297,21 @@
     entry.sets.forEach(set=>{if(!set||typeof set!=="object"||Array.isArray(set))throw Error("A workout contains an invalid set entry.");});
    });
   });
-  if(data.routines!==undefined&&(!Array.isArray(data.routines)||data.routines.length>1000))throw Error("The routine list is invalid.");
-  if(data.schedule!==undefined&&!Array.isArray(data.schedule))throw Error("The planner schedule is invalid.");
+  if(data.routines!==undefined){
+   if(!Array.isArray(data.routines)||data.routines.length>1000)throw Error("The routine list is invalid.");
+   data.routines.forEach(routine=>{if(!routine||typeof routine.id!=="string"||typeof routine.name!=="string"||!Array.isArray(routine.exercises)||!routine.exercises.every(id=>typeof id==="string"))throw Error("A saved routine is incomplete.");});
+  }
+  if(data.schedule!==undefined){
+   if(!Array.isArray(data.schedule))throw Error("The planner schedule is invalid.");
+   data.schedule.forEach(item=>{if(!item||typeof item!=="object"||typeof item.date!=="string")throw Error("A scheduled workout entry is invalid.");});
+  }
   if(data.achievements!==undefined&&!Array.isArray(data.achievements))throw Error("The achievements list is invalid.");
+  if(data.favourites!==undefined&&!Array.isArray(data.favourites))throw Error("The favourites list is invalid.");
+  if(data.profile!==undefined&&(!data.profile||typeof data.profile!=="object"||Array.isArray(data.profile)))throw Error("The profile settings are invalid.");
+  if(data.active!==undefined&&data.active!==null){
+   if(typeof data.active!=="object"||!Array.isArray(data.active.exercises))throw Error("The active workout is invalid.");
+   data.active.exercises.forEach(entry=>{if(!entry||typeof entry.exerciseId!=="string"||!Array.isArray(entry.sets))throw Error("The active workout contains an incomplete exercise.");});
+  }
   return true;
  }
  function createSnapshot(reason,data){
