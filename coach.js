@@ -43,7 +43,7 @@
     const repeat=()=>{db.coachProgram.history.push({startDate:db.coachProgram.startDate,cycle:db.coachProgram.cycle});activateWithoutConfirm();};
     const activateWithoutConfirm=()=>{db.coachProgram.startDate=localKey(new Date());db.coachProgram.cycle=(db.coachProgram.cycle||0)+1;db.coachProgram.active=true;save();};
     if($("#activateCoachPlan"))$("#activateCoachPlan").onclick=activate;
-    if($("#repeatCoachPlan"))$("#repeatCoachPlan").onclick=()=>{db.coachProgram.history.push({startDate:db.coachProgram.startDate,cycle:db.coachProgram.cycle});activateWithoutConfirm();};
+    if($("#repeatCoachPlan"))$("#repeatCoachPlan").onclick=()=>{db.coachProgram.history.push({startDate:db.coachProgram.startDate,endDate:localKey(new Date()),cycle:db.coachProgram.cycle,programName:db.coachProgram.programName||"Coach programme",plan:db.coachProgram.plan||null});activateWithoutConfirm();};
     if($("#laterCoachPlan"))$("#laterCoachPlan").onclick=()=>toast("Programme review postponed");
     if($("#buildNewProgramme"))$("#buildNewProgramme").onclick=()=>window.openAdaptiveBuilder();
   }
@@ -52,11 +52,11 @@
       const ex=db.exercises.find(e=>e.name.toLowerCase()===item[0].toLowerCase());
       return {exerciseId:ex.id,sets:Array.from({length:item[1]},(_,i)=>({weight:"",reps:String(item[2][i]??item[2][item[2].length-1]),done:false,type:"Working",note:item[3]||""}))};
     });
-    db.active={id:crypto.randomUUID?crypto.randomUUID():"coach-"+Date.now(),name:day.name+" · Coach programme",started:Date.now(),exercises};
+    db.active={id:crypto.randomUUID?crypto.randomUUID():"coach-"+Date.now(),name:day.name+" · "+(db.coachProgram.programName||"Coach programme"),started:Date.now(),exercises};
     save();openSession();
   }
   const baseRender=render;
-  render=function(){baseRender();renderPanel();const day=currentDay(),button=$("#homeStartBtn");if(button&&!db.active&&!db.schedule.some(s=>s.date===localKey(new Date()))&&day){button.textContent=day.type==="REST"?"TODAY IS A REST DAY":"▶ START "+day.name.toUpperCase();button.onclick=()=>day.type==="REST"?toast("Today is a planned rest day."):startCoachDay(day);}};
+  render=function(){baseRender();renderPanel();const day=currentDay(),button=$("#homeStartBtn");if(button&&!db.active&&!db.schedule.some(s=>s.date===localKey(new Date()))&&day){$("#todayWorkoutName").textContent=day.name;$("#todayWorkoutMeta").textContent=day.type==="REST"?"Planned recovery day":day.items.length+" exercises · "+(db.coachProgram.programName||"Coach programme");button.textContent=day.type==="REST"?"TODAY IS A REST DAY":"▶ START "+day.name.toUpperCase();button.onclick=()=>day.type==="REST"?toast("Today is a planned rest day."):startCoachDay(day);}};
   const basePrevious=previousFor;
   previousFor=function(exid){
     const text=basePrevious(exid);
