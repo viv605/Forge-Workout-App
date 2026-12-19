@@ -157,7 +157,7 @@
    $("#programmeFeel").value=p.latestReview?.feel||"";
    $("#programmeEquipment").value=p.latestReview?.equipment||"";
    $("#programmeNotes").value=p.latestReview?.notes||"";
-   $("#saveProgrammeReview").onclick=()=>saveReview(false);
+   $("#saveProgrammeReview").onclick=()=>saveReview(true);
   }
   const wrapButton=(selector,afterSave)=>{const b=$(selector);if(!b||b.dataset.reviewBound)return;const original=b.onclick;b.dataset.reviewBound="1";b.onclick=()=>{saveReview(false);if(afterSave&&original)original();};};
   wrapButton("#buildNewProgramme",true);wrapButton("#repeatCoachPlan",true);
@@ -167,6 +167,7 @@
  function saveReview(showToast=true){
   const p=db.coachProgram;if(!p)return;
   const review={date:today(),cycle:p.cycle||0,feel:$("#programmeFeel")?.value||"",equipment:$("#programmeEquipment")?.value.trim()||"",notes:$("#programmeNotes")?.value.trim()||""};
+  if(!review.feel&&!review.equipment&&!review.notes){if(showToast)toast("Add some review feedback first");return;}
   p.reviewHistory=p.reviewHistory||[];p.latestReview=review;const oldIndex=p.reviewHistory.findIndex(x=>x.cycle===review.cycle);if(oldIndex>=0)p.reviewHistory[oldIndex]=review;else p.reviewHistory.push(review);
   try{localStorage.setItem("forge-local-v1",JSON.stringify(db));}catch(e){}
   if(showToast)toast("Programme review saved");
