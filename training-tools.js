@@ -125,7 +125,7 @@
   const finish=$("#finishSession");
   if(finish&&!finish.dataset.forgeWrapped){
    const original=finish.onclick;finish.dataset.forgeWrapped="1";
-   finish.onclick=()=>{session.warmupDone=$("#forgeWarmup")?.checked||false;session.cooldownDone=$("#forgeCooldown")?.checked||false;session.feedback=$("#forgeSessionFeedback")?.value||"";session.notes=$("#forgeSessionNote")?.value||"";saveActive();if(original)original();};
+   finish.onclick=()=>{session.warmupDone=$("#forgeWarmup")?.checked||false;session.cooldownDone=$("#forgeCooldown")?.checked||false;session.feedback=$("#forgeSessionFeedback")?.value||"";session.notes=$("#forgeSessionNote")?.value||"";saveActive();if(activeCountdown){clearInterval(activeCountdown);activeCountdown=null;}if(original)original();};
   }
  }
  const baseSessionModal=renderSessionModal;
@@ -166,7 +166,7 @@
  function saveReview(showToast=true){
   const p=db.coachProgram;if(!p)return;
   const review={date:today(),cycle:p.cycle||0,feel:$("#programmeFeel")?.value||"",equipment:$("#programmeEquipment")?.value.trim()||"",notes:$("#programmeNotes")?.value.trim()||""};
-  p.reviewHistory=p.reviewHistory||[];p.latestReview=review;p.reviewHistory.push(review);
+  p.reviewHistory=p.reviewHistory||[];p.latestReview=review;const oldIndex=p.reviewHistory.findIndex(x=>x.cycle===review.cycle);if(oldIndex>=0)p.reviewHistory[oldIndex]=review;else p.reviewHistory.push(review);
   try{localStorage.setItem("forge-local-v1",JSON.stringify(db));}catch(e){}
   if(showToast)toast("Programme review saved");
  }
