@@ -50,3 +50,29 @@ main{padding:22px 18px}.page{display:none}.page.active{display:block}.eyebrow{co
 .adaptive-history{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
 .adaptive-history>b{font-size:9px;letter-spacing:.12em;color:var(--green)}
 .adaptive-history p{font-size:10px;margin:6px 0}
+
+
+/* Workout Intelligence */
+.intelligence-panel{margin:20px 0 24px}
+.intelligence-panel>.section-heading{margin-top:0}
+.intelligence-label{font-size:9px;letter-spacing:.13em;color:var(--green)}
+.intelligence-summary{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin-top:13px}
+.intelligence-summary>div{background:#0c120d;border:1px solid var(--line);border-radius:10px;padding:10px 5px;text-align:center;min-width:0}
+.intelligence-summary b,.intelligence-summary small{display:block}
+.intelligence-summary b{font-size:21px;color:var(--green)}
+.intelligence-summary small{font-size:8px;color:var(--muted);letter-spacing:.06em;margin-top:4px}
+.intelligence-note{font-size:10px;margin:10px 0 0}
+.intelligence-exercise-panel{margin-top:10px}
+.intelligence-chart{height:145px;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px;align-items:end;margin:15px 0 0}
+.intelligence-bar-col{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;min-width:0}
+.intelligence-bar-col>b{font-size:9px;color:var(--green)}
+.intelligence-bar-track{height:100px;width:100%;display:flex;align-items:flex-end;background:#0b100c;border-radius:6px;overflow:hidden}
+.intelligence-bar-track i{display:block;width:100%;min-height:4px;background:linear-gradient(180deg,#c0ff55,var(--green));border-radius:5px 5px 0 0}
+.intelligence-bar-col small{font-size:8px;color:var(--muted)}
+.intelligence-comparison{border-top:1px solid var(--line);margin-top:13px;padding-top:12px}
+.intelligence-comparison>b,.intelligence-session-note>b{font-size:9px;color:var(--green);letter-spacing:.1em}
+.intelligence-comparison p{font-size:12px;margin:7px 0}
+.intelligence-comparison small{font-size:10px;line-height:1.5;color:var(--muted)}
+.intelligence-session-note{display:grid;gap:5px;border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+.intelligence-session-note span{font-size:10px;color:var(--muted);line-height:1.5}
+@media(max-width:360px){.intelligence-summary{gap:4px}.intelligence-summary b{font-size:18px}.intelligence-summary small{font-size:7px}}
