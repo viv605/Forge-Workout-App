@@ -74,7 +74,7 @@
       const ended=Date.now(),completed=s.exercises.reduce((n,e)=>n+e.sets.filter(x=>x.done).length,0),duration=Math.max(0,Math.round((ended-s.started)/60000));
       const records=[];
       s.exercises.forEach(e=>{
-        let prior=0;db.sessions.forEach(old=>old.exercises.filter(x=>x.exerciseId===e.exerciseId).forEach(x=>x.sets.filter(z=>z.done&&Number(z.weight)>0).forEach(z=>prior=Math.max(prior,Number(z.weight)))));
+        let prior=0;db.sessions.forEach(old=>old.exercises.filter(x=>x.exerciseId===e.exerciseId).forEach(x=>x.sets.filter(z=>z.done&&z.type!=="Warm-up"&&Number(z.weight)>0).forEach(z=>prior=Math.max(prior,Number(z.weight)))));
         const max=Math.max(0,...e.sets.filter(x=>x.done&&x.type!=="Warm-up").map(x=>Number(x.weight)||0));
         if(max>prior&&max>0){const ex=db.exercises.find(x=>x.id===e.exerciseId);records.push({name:ex?ex.name:"Exercise",weight:max});}
       });
