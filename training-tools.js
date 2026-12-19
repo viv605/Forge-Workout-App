@@ -83,9 +83,9 @@
     const copy=document.createElement("button");copy.type="button";copy.className="mini-btn";copy.textContent="COPY LAST SET";
     copy.onclick=()=>{
      const current=session.exercises[i],last=current.sets[current.sets.length-1]||{};
-     const historical=current.sets.length===1&&!last.done&&!last.weight&&!last.reps?previousSet(current.exerciseId):null;
+     const historical=current.sets.length===1&&!last.done&&!last.weight&&String(last.reps||"")===String(last.target||"")?previousSet(current.exerciseId):null;
      const seed=historical||last;
-     current.sets.push({...seed,weight:seed.weight||"",reps:historical?historical.reps:(seed.reps||""),target:current.sets[0]?.target||seed.target||"",done:false,type:"Working"});
+     current.sets.push({...seed,weight:seed.weight||"",reps:historical?historical.reps:(seed.reps||""),target:current.sets[0]?.target||seed.target||"",unit:last.unit||seed.unit||"reps",perSide:last.perSide??seed.perSide??false,done:false,type:"Working"});
      saveActive();renderSessionModal();
     };
     actions.appendChild(copy);
