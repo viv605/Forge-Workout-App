@@ -350,6 +350,8 @@
   finally{input.value="";}
  };
  function bindSafetyRestore(){
+  const createButton=$("#createSafetySnapshot");
+  if(createButton)createButton.onclick=()=>{if(!createSnapshot("manual",db))return toast("Could not create a safety snapshot. Check device storage.");render();toast("Safety snapshot created");};
   const button=$("#restoreSafetySnapshot");if(!button)return;
   button.onclick=async()=>{
    let snapshot=null;
@@ -358,8 +360,7 @@
    if(!await window.forgeConfirm("Restore the safety snapshot created "+new Date(snapshot.createdAt).toLocaleString()+"? Current app data will be preserved separately first.",{title:"Restore safety snapshot?",confirmLabel:"RESTORE SNAPSHOT",danger:true}))return;
    if(!createSnapshot(ROLLBACK_KEY,db))return window.forgeAlert("Could not preserve the current data before restoring. Check device storage.",{title:"Restore cancelled"});
    try{
-    const original=db,originalStorage=localStorage.getItem(STORAGE_KEY),candidate=normalizeDatabase(snapshot.data);
-    localStorage.setItem(STORAGE_KEY,JSON.stringify(candidate));db=candidate;render();toast("Safety snapshot restored");
+    setDataSafely(snapshot.data);toast("Safety snapshot restored");
    }catch(error){window.forgeAlert(error.message||"Snapshot restore failed.",{title:"Snapshot couldn't be restored"});}
   };
  }
