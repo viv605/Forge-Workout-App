@@ -89,6 +89,7 @@
     '</div>'+
     '<label class="circuit-complete"><input type="checkbox" data-circuit-done="'+item.index+'-'+roundIndex+'" '+(set.done?'checked':'')+' '+(session.pausedAt?'disabled':'')+'><span><b>Set completed</b><small>Mark this set when you have finished it.</small></span></label>'+
     '<button type="button" class="mini-btn circuit-guide" data-circuit-guide="'+escape(item.entry.exerciseId)+'">HOW TO DO IT</button>'+
+    '<button type="button" class="mini-btn circuit-remove" data-circuit-remove="'+item.index+'" '+(session.pausedAt?'disabled':'')+'>REMOVE EXERCISE</button>'+
    '</article>';
   }).join("");
   const panel=document.createElement("section");
@@ -130,6 +131,12 @@
    if(set){set.done=input.checked;persistRoundState();updateProgress();}
   });
   panel.querySelectorAll("[data-circuit-guide]").forEach(button=>button.onclick=()=>exerciseInfo(button.dataset.circuitGuide));
+  panel.querySelectorAll("[data-circuit-remove]").forEach(button=>button.onclick=()=>{
+   const item=session.exercises[Number(button.dataset.circuitRemove)];
+   if(!item)return;
+   if(typeof window.forgeRemoveActiveExercise!=="function"){toast("Exercise removal is unavailable. Return to the exercise list and try again.");return;}
+   window.forgeRemoveActiveExercise(item,session);
+  });
   const previous=panel.querySelector("#circuitPreviousRound");
   if(previous)previous.onclick=()=>{session.roundIndex=Math.max(0,roundIndex-1);persistRoundState();renderSessionModal();};
   const next=panel.querySelector("#circuitNextRound");
