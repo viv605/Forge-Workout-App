@@ -74,9 +74,17 @@
       const ended=Date.now(),completed=s.exercises.reduce((n,e)=>n+e.sets.filter(x=>x.done).length,0),duration=Math.max(0,Math.round((ended-s.started)/60000));
       const records=[];
       s.exercises.forEach(e=>{
-        let prior=0;db.sessions.forEach(old=>old.exercises.filter(x=>x.exerciseId===e.exerciseId).forEach(x=>x.sets.filter(z=>z.done&&z.type!=="Warm-up"&&Number(z.weight)>0).forEach(z=>prior=Math.max(prior,Number(z.weight)))));
-        const max=Math.max(0,...e.sets.filter(x=>x.done&&x.type!=="Warm-up").map(x=>Number(x.weight)||0));
-        if(max>prior&&max>0){const ex=db.exercises.find(x=>x.id===e.exerciseId);records.push({name:ex?ex.name:"Exercise",weight:max});}
+        let priorWeight=0,priorQuantity=0;
+        db.sessions.forEach(old=>old.exercises.filter(x=>x.exerciseId===e.exerciseId).forEach(x=>x.sets.filter(z=>z.done&&z.type!=="Warm-up").forEach(z=>{
+          const weight=Number(z.weight)||0,quantity=Number(z.reps)||0;
+          if(weight>priorWeight||(weight===priorWeight&&quantity>priorQuantity)){priorWeight=weight;priorQuantity=quantity;}
+        })));
+        const logged=e.sets.filter(x=>x.done&&x.type!=="Warm-up");
+        const best=logged.reduce((a,z)=>{const weight=Number(z.weight)||0,quantity=Number(z.reps)||0;return !a||weight>a.weight||(weight===a.weight&&quantity>a.quantity)?{weight,quantity,unit:z.unit||"reps",perSide:!!z.perSide}:a;},null);
+        if(best&&(best.weight>priorWeight||(best.weight===priorWeight&&best.quantity>priorQuantity))){
+          const ex=db.exercises.find(x=>x.id===e.exerciseId);
+          records.push({name:ex?ex.name:"Exercise",weight:best.weight,quantity:best.quantity,unit:best.unit,perSide:best.perSide});
+        }
       });
       db.sessions.push({id:s.id,name:s.name,date:localKey(new Date()),started:s.started,ended,duration,exercises:JSON.parse(JSON.stringify(s.exercises)),notes:s.notes||"",feedback:s.feedback||"",warmupDone:!!s.warmupDone,cooldownDone:!!s.cooldownDone});
       db.active=null;save();closeModal();
