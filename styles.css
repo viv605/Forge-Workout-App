@@ -574,3 +574,23 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .forge-edit-done{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:12px;margin:7px 0}
 .forge-edit-done input{accent-color:var(--green);width:18px;height:18px}
 .forge-edit-set .mini-btn{justify-self:start}
+
+/* Build 27.1 — monthly workout calendar */
+.forge-month-calendar{margin-top:14px}
+.forge-calendar-controls{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0}
+.forge-calendar-controls b{text-align:center;flex:1}
+.forge-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px}
+.forge-calendar-weekdays span{text-align:center;color:var(--muted);font-size:10px;font-weight:800;padding:7px 0}
+.forge-calendar-day{min-width:0;min-height:46px;border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;padding:5px}
+.forge-calendar-day.outside-month{opacity:.32}
+.forge-calendar-day.is-today{border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green)}
+.forge-calendar-day.has-workout{background:color-mix(in srgb,var(--green) 12%,var(--surface))}
+.forge-calendar-day b{font-size:12px}
+.forge-calendar-dot{display:block;width:6px;height:6px;border-radius:50%;background:var(--muted)}
+.forge-calendar-dot.done{background:var(--green)}
+.forge-calendar-dot.planned{background:#e5ad42}
+.forge-calendar-dot.rest{background:#7297c8}
+.forge-calendar-legend{display:flex;justify-content:center;gap:14px;flex-wrap:wrap;margin:13px 0;font-size:10px;color:var(--muted)}
+.forge-calendar-legend span{display:flex;align-items:center;gap:5px}
+.forge-calendar-note{font-size:11px;line-height:1.5;margin-bottom:0}
+@media(max-width:360px){.forge-calendar-grid{gap:3px}.forge-calendar-day{min-height:40px;border-radius:7px}}
