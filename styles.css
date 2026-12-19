@@ -594,3 +594,19 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .forge-calendar-legend span{display:flex;align-items:center;gap:5px}
 .forge-calendar-note{font-size:11px;line-height:1.5;margin-bottom:0}
 @media(max-width:360px){.forge-calendar-grid{gap:3px}.forge-calendar-day{min-height:40px;border-radius:7px}}
+
+
+/* Build 28.2 — optional exercise grouping */
+.forge-group-toolbar{margin:12px 0 15px;padding:12px;background:#101810;border:1px solid #344a2b;border-radius:12px}
+.forge-group-toolbar>div:first-child>b{font-size:9px;letter-spacing:.1em;color:var(--green)}
+.forge-group-toolbar p{margin:6px 0 10px;font-size:10px;line-height:1.45;color:var(--muted)}
+.forge-group-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.forge-group-selection{display:block;margin-top:8px;font-size:9px;color:var(--muted)}
+.forge-group-actions button:disabled,.forge-ungroup-btn:disabled{opacity:.4;cursor:not-allowed}
+.forge-group-select{display:inline-flex;align-items:center;gap:5px;margin-left:auto;font-size:8px;color:var(--muted);white-space:nowrap}
+.forge-group-select input{width:17px;height:17px;accent-color:var(--green)}
+.forge-group-badge{display:flex;align-items:center;gap:8px;margin-bottom:9px;padding:7px 9px;border-radius:8px;background:#182414;border:1px solid #496532}
+.forge-group-badge span{font-size:9px;font-weight:800;color:var(--green)}
+.forge-group-badge small{font-size:7px;letter-spacing:.08em;color:var(--muted)}
+.forge-ungroup-btn{margin-left:auto}
+@media(max-width:360px){.forge-group-toolbar{padding:10px}.forge-group-select{font-size:7px;gap:3px}.forge-group-select input{width:16px;height:16px}}
