@@ -89,8 +89,8 @@
       $("#adaptivePreviewArea").innerHTML='<div class="section-heading"><h2>Your proposed week</h2><span>14-DAY BLOCK</span></div>'+planMarkup(previewPlan)+
         '<p class="muted">Warm up before sessions and cool down afterwards. The schedule includes recovery days. Exercises use moderate, repeatable sets rather than maximum-effort testing.</p>'+
         '<button class="primary full" id="activateAdaptivePlan">USE THIS PROGRAMME FOR 2 WEEKS</button><button class="secondary full" id="editAdaptivePlan">CHANGE MY SETTINGS</button>';
-      $("#activateAdaptivePlan").onclick=()=>{
-        if(!confirm("Save this programme and make it active for the next 14 days? It is a good idea to show the plan to your coach first."))return;
+      $("#activateAdaptivePlan").onclick=async()=>{
+        if(!await window.forgeConfirm("This proposed programme will replace your currently active schedule for the next 14 days. Review the changes with your coach first.",{title:"Activate this programme?",confirmLabel:"USE THIS PROGRAMME"}))return;
         const p=db.coachProgram;
         if(p.active&&p.startDate)p.history.push({startDate:p.startDate,endDate:new Date(Date.now()-86400000).toISOString().slice(0,10),cycle:p.cycle||1,programName:p.programName||"Coach programme",plan:p.plan||null,review:p.latestReview||null});
         p.plan=previewPlan;p.programName="Adaptive · "+goal;p.preferences={goal,equipment,days:Number(days)};
