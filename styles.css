@@ -105,3 +105,36 @@ main{padding:22px 18px}.page{display:none}.page.active{display:block}.eyebrow{co
 .set-row{grid-template-columns:30px minmax(0,1fr) minmax(0,1fr) 30px 34px}
 .set-remove-btn{border:1px solid #633033;background:#32191a;color:#ff8585;border-radius:8px;padding:7px 0;font-size:16px;line-height:1}
 @media(max-width:380px){.session-exercise-actions{gap:3px}.session-exercise-actions .mini-btn{font-size:8px;padding:6px}.set-row{grid-template-columns:24px minmax(0,1fr) minmax(0,1fr) 27px 30px;gap:4px}}
+
+
+/* Detailed progress dashboard */
+.progress-insights{margin:20px 0 25px}
+.progress-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.progress-metrics>div{background:#0c120d;border:1px solid var(--line);border-radius:10px;padding:11px 5px;text-align:center;min-width:0}
+.progress-metrics b,.progress-metrics small{display:block}
+.progress-metrics b{font-size:22px;color:var(--green)}
+.progress-metrics small{font-size:8px;letter-spacing:.06em;color:var(--muted);margin-top:4px}
+.progress-week-chart{height:145px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:end;margin-top:18px}
+.progress-week{height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;min-width:0}
+.progress-week>b{font-size:11px;color:var(--green)}
+.progress-week-track{height:90px;width:100%;display:flex;align-items:flex-end;background:#0b100c;border-radius:7px;overflow:hidden}
+.progress-week-track i{display:block;width:100%;min-height:4px;background:linear-gradient(180deg,#c0ff55,var(--green));border-radius:6px 6px 0 0}
+.progress-week small{font-size:9px;color:var(--muted)}
+.progress-week span{font-size:8px;color:var(--muted);white-space:nowrap}
+.progress-footnote{font-size:9px;line-height:1.5;margin:12px 0 0}
+.progress-subpanel{margin-top:12px}
+.progress-subpanel>.section-heading{margin-top:0}
+.muscle-row{margin:12px 0}
+.muscle-row>div:first-child{display:flex;justify-content:space-between;gap:8px;margin-bottom:6px}
+.muscle-row b{font-size:11px}
+.muscle-row span{font-size:10px;color:var(--muted)}
+.muscle-track{height:7px;background:#0b100c;border-radius:8px;overflow:hidden}
+.muscle-track i{display:block;height:100%;background:linear-gradient(90deg,#8bdc19,var(--green));border-radius:8px}
+.record-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}
+.record-row:last-of-type{border-bottom:0}
+.record-row>div{min-width:0}
+.record-row b,.record-row small{display:block}
+.record-row b{font-size:11px}
+.record-row small{font-size:9px;color:var(--muted);margin-top:4px}
+.record-row strong{font-size:12px;color:var(--green);white-space:nowrap}
+@media(max-width:360px){.progress-metrics{gap:4px}.progress-metrics b{font-size:19px}.progress-metrics small{font-size:7px}}
