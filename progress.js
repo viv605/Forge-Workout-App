@@ -3,7 +3,7 @@
  const $=s=>document.querySelector(s);
  const done=e=>(e.sets||[]).filter(x=>x.done);
  const all=db.sessions.flatMap(s=>(s.exercises||[]).map(e=>({session:s,entry:e})));
- function render(){
+ function renderPanel(){
   const page=$('#progressPage');if(!page)return;
   let panel=$('#progressInsights');
   if(!panel){panel=document.createElement('section');panel.id='progressInsights';panel.className='progress-insights';const anchor=$('#workoutIntelligence');(anchor||page.querySelector('.stats-grid')).insertAdjacentElement('afterend',panel);}
@@ -20,6 +20,6 @@
   const total=all.reduce((n,x)=>n+done(x.entry).length,0);
   panel.innerHTML='<div class="section-heading"><h2>Progress dashboard</h2><span>LAST 4 WEEKS</span></div><div class="panel"><div class="progress-metrics"><div><b>'+db.sessions.length+'</b><small>TOTAL SESSIONS</small></div><div><b>'+total+'</b><small>COMPLETED SETS</small></div><div><b>'+Object.keys(records).length+'</b><small>EXERCISES LOGGED</small></div></div><div class="progress-week-chart">'+chart+'</div><p class="muted progress-footnote">Weekly totals use the most recent 28 days, grouped into rolling 7-day periods.</p></div><div class="panel progress-subpanel"><div class="section-heading"><h2>Sets by muscle group</h2><span>ALL TIME</span></div>'+muscleHTML+'</div><div class="panel progress-subpanel"><div class="section-heading"><h2>Top exercise records</h2><span>ALL TIME</span></div>'+recordHTML+'<p class="muted progress-footnote">Records show the highest completed weight logged per exercise (with reps as a tie-breaker). Bodyweight-only entries are labelled separately.</p></div>';
  }
- const base=render;render=function(){base();render();};
- render();
+ const baseRender=render;render=function(){baseRender();renderPanel();};
+ renderPanel();
 })();
