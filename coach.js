@@ -51,7 +51,7 @@
   function startCoachDay(day){
     const exercises=day.items.map(item=>{
       const ex=db.exercises.find(e=>e.name.toLowerCase()===item[0].toLowerCase());
-      return {exerciseId:ex.id,sets:Array.from({length:item[1]},(_,i)=>({weight:"",reps:String(item[2][i]??item[2][item[2].length-1]),done:false,type:"Working",note:item[3]||""}))};
+      return {exerciseId:ex.id,sets:Array.from({length:item[1]},(_,i)=>({weight:"",reps:String(item[2][i]??item[2][item[2].length-1]),done:false,type:"Working",note:item[3]||"",unit:/seconds/i.test(item[3]||"")?"seconds":"reps",perSide:/side|leg/i.test(item[3]||""),target:String(item[2][i]??item[2][item[2].length-1])}))};
     });
     db.active={id:crypto.randomUUID?crypto.randomUUID():"coach-"+Date.now(),name:day.name+" · "+(db.coachProgram.programName||"Coach programme"),started:Date.now(),exercises};
     save();openSession();
@@ -62,7 +62,7 @@
   previousFor=function(exid){
     const text=basePrevious(exid);
     let best=null;
-    db.sessions.forEach(s=>s.exercises.filter(e=>e.exerciseId===exid).forEach(e=>e.sets.filter(x=>x.done&&Number(x.weight)>0).forEach(x=>{if(!best||Number(x.weight)>best.weight)best={weight:Number(x.weight),date:s.date};})));
+    db.sessions.forEach(s=>s.exercises.filter(e=>e.exerciseId===exid).forEach(e=>e.sets.filter(x=>x.done&&x.type!=="Warm-up"&&Number(x.weight)>0).forEach(x=>{if(!best||Number(x.weight)>best.weight)best={weight:Number(x.weight),date:s.date};})));
     return best?text+" · PB "+best.weight+db.profile.unit+" ("+best.date+")":text;
   };
   const baseSessionModal=renderSessionModal;
@@ -75,10 +75,10 @@
       const records=[];
       s.exercises.forEach(e=>{
         let prior=0;db.sessions.forEach(old=>old.exercises.filter(x=>x.exerciseId===e.exerciseId).forEach(x=>x.sets.filter(z=>z.done&&Number(z.weight)>0).forEach(z=>prior=Math.max(prior,Number(z.weight)))));
-        const max=Math.max(0,...e.sets.filter(x=>x.done).map(x=>Number(x.weight)||0));
+        const max=Math.max(0,...e.sets.filter(x=>x.done&&x.type!=="Warm-up").map(x=>Number(x.weight)||0));
         if(max>prior&&max>0){const ex=db.exercises.find(x=>x.id===e.exerciseId);records.push({name:ex?ex.name:"Exercise",weight:max});}
       });
-      db.sessions.push({id:s.id,name:s.name,date:localKey(new Date()),started:s.started,ended,duration,exercises:JSON.parse(JSON.stringify(s.exercises))});
+      db.sessions.push({id:s.id,name:s.name,date:localKey(new Date()),started:s.started,ended,duration,exercises:JSON.parse(JSON.stringify(s.exercises)),notes:s.notes||"",feedback:s.feedback||"",warmupDone:!!s.warmupDone,cooldownDone:!!s.cooldownDone});
       db.active=null;save();closeModal();
       const summary=document.createElement("div");summary.className="modal";
       summary.innerHTML='<div class="eyebrow">SESSION COMPLETE</div><h2>'+s.name.replace(/[&<>]/g,"")+'</h2><div class="stats-grid"><div class="stat-card"><div class="stat-label">DURATION</div><strong>'+duration+'</strong><small>minutes</small></div><div class="stat-card"><div class="stat-label">COMPLETED SETS</div><strong>'+completed+'</strong><small>sets</small></div><div class="stat-card"><div class="stat-label">EXERCISES</div><strong>'+s.exercises.length+'</strong><small>logged</small></div><div class="stat-card"><div class="stat-label">NEW BESTS</div><strong>'+records.length+'</strong><small>personal records</small></div></div>'+
