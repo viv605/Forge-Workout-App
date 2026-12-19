@@ -227,3 +227,44 @@ main{padding:22px 18px}.page{display:none}.page.active{display:block}.eyebrow{co
 .pr-record-row strong{font-size:11px;color:var(--green);white-space:nowrap}
 .pr-note{font-size:9px;line-height:1.5;margin-top:11px}
 @media(max-width:360px){.pr-overview{gap:4px}.pr-overview b{font-size:18px}.pr-overview small{font-size:6px}}
+
+
+/* FORGE Upgrade 11 — practical training tools */
+.set-row{grid-template-columns:28px minmax(0,1fr) minmax(0,1fr) 27px 30px 58px;gap:4px}
+.set-row small{font-size:8px;line-height:1.2}
+.set-kind-btn{padding:6px 2px!important;font-size:7px!important;line-height:1.1;letter-spacing:.02em}
+.set-kind-btn.is-warmup{background:#2a2415!important;color:#f2ca70!important;border:1px solid #67542d!important}
+.session-target-hint{font-size:9px;color:var(--green);letter-spacing:.04em;margin:7px 0 9px}
+.session-prep-tools{background:#0d140f;border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0}
+.session-prep-tools>.section-heading{margin-top:0}
+.session-check-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.session-check-grid label{display:flex!important;align-items:flex-start;gap:8px;background:#131d15;border:1px solid var(--line);border-radius:10px;padding:9px;margin:0!important}
+.session-check-grid input{width:auto!important;margin-top:2px;accent-color:var(--green)}
+.session-check-grid b,.session-check-grid small{display:block}
+.session-check-grid b{font-size:10px;color:var(--text)}
+.session-check-grid small{font-size:8px;color:var(--muted);line-height:1.35;margin-top:3px}
+.exercise-session-note{margin-top:10px}
+.exercise-session-note textarea,.session-prep-tools textarea{font-size:11px;min-height:38px}
+.target-timer{white-space:nowrap}
+.session-substitution{margin-top:12px;padding:11px;background:#181b13;border:1px solid #62542a;border-radius:10px}
+.session-substitution>b{font-size:8px;letter-spacing:.1em;color:#f0c66a}
+.session-substitution p{font-size:9px;line-height:1.4;color:var(--muted);margin:6px 0}
+.session-substitution small{font-size:9px;color:var(--muted)}
+.session-substitution select{margin:3px 0 8px}
+.equipment-settings{margin:18px 0}
+.equipment-settings>.section-heading{margin-top:0}
+.equipment-settings>p{font-size:10px;line-height:1.5}
+.equipment-choice-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:12px 0}
+.equipment-choice{display:flex!important;align-items:center;gap:8px;background:#0c120d;border:1px solid var(--line);border-radius:9px;padding:10px;margin:0!important}
+.equipment-choice input{width:auto!important;accent-color:var(--green)}
+.equipment-choice span{font-size:10px}
+.programme-review-form{margin-top:14px;padding:13px;background:#0c140d;border:1px solid #435a32;border-radius:12px}
+.programme-review-form>.section-heading{margin-top:0}
+.programme-review-form textarea{width:100%;background:#090d0a;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:11px;font:inherit;font-size:11px}
+.programme-review-stats{display:flex;gap:8px;flex-wrap:wrap;margin:9px 0 12px}
+.programme-review-stats b{font-size:9px;color:var(--green);background:#182218;border:1px solid #354b2d;border-radius:16px;padding:6px 9px}
+.coach-report-panel{margin:20px 0 26px}
+.coach-report-panel>.section-heading{margin-top:0}
+.coach-report-preview{white-space:pre-wrap;background:#0b100c;border:1px solid var(--line);border-radius:9px;padding:10px;margin:10px 0;font:10px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--muted)}
+.coach-report-panel .row button{min-width:0;font-size:9px;padding:11px 7px}
+@media(max-width:380px){.set-row{grid-template-columns:23px minmax(0,1fr) minmax(0,1fr) 24px 26px 49px;gap:3px}.set-kind-btn{font-size:6px!important;padding:5px 1px!important}.session-check-grid{grid-template-columns:1fr}.coach-report-panel .row{gap:6px}}
