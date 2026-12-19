@@ -118,11 +118,11 @@
     const status=card.querySelector(".circuit-status");if(status)status.textContent=check.checked?"DONE":"UP NEXT";
    });
   };
-  panel.querySelectorAll("[data-circuit-weight]").forEach(input=>input.onchange=()=>{
+  panel.querySelectorAll("[data-circuit-weight]").forEach(input=>input.oninput=input.onchange=()=>{
    const [i,j]=input.dataset.circuitWeight.split("-").map(Number),set=db.active?.exercises?.[i]?.sets?.[j];
    if(set){set.weight=input.value;persistRoundState();}
   });
-  panel.querySelectorAll("[data-circuit-quantity]").forEach(input=>input.onchange=()=>{
+  panel.querySelectorAll("[data-circuit-quantity]").forEach(input=>input.oninput=input.onchange=()=>{
    const [i,j]=input.dataset.circuitQuantity.split("-").map(Number),set=db.active?.exercises?.[i]?.sets?.[j];
    if(set){set.reps=input.value;persistRoundState();}
   });

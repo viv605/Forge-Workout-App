@@ -410,3 +410,13 @@ main{padding:22px 18px}.page{display:none}.page.active{display:block}.eyebrow{co
 .circuit-remove{margin-top:8px;color:#ff8585;border-color:#633033;background:#241415;width:100%}
 .circuit-remove:disabled{opacity:.35;cursor:not-allowed}
 .session-exercise-actions .session-remove-btn{min-height:30px}
+
+
+/* Safe in-place PWA updates */
+#forgeUpdateNotice{position:fixed;z-index:60;left:12px;right:12px;bottom:calc(82px + env(safe-area-inset-bottom));max-width:596px;margin:0 auto;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 13px;background:#172019;border:1px solid #668b3b;border-radius:14px;box-shadow:0 10px 32px rgba(0,0,0,.55),0 0 20px rgba(163,255,18,.08)}
+.forge-update-copy{display:grid;gap:4px;min-width:0}
+.forge-update-copy b{font-size:10px;letter-spacing:.1em;color:var(--green)}
+.forge-update-copy small{font-size:10px;line-height:1.35;color:var(--muted)}
+.forge-update-actions{display:flex;align-items:center;gap:6px;flex-shrink:0}
+.forge-update-actions button{border:1px solid #536e37;border-radius:9px;padding:9px 10px;background:#a3ff12;color:#10160c;font-size:9px;font-weight:900;letter-spacing:.06em}
+.forge-update-actions #forgeUpdateLater{min-width:30px;padding:7px;background:#101510;color:var(--muted);border-color:var(--line);font-size:15px}
