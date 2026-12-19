@@ -1,5 +1,5 @@
-const CACHE="forge-shell-v18";
-const FILES=["./","./index.html","./styles.css","./app.js","./coach.js","./adaptive.js","./intelligence.js","./guides.js","./controls.js","./progress.js","./planner.js","./milestones.js","./performance.js","./training-tools.js","./coach-report.js","./forge-dialogs.js","./personalisation.js","./manifest.webmanifest","./icon.svg"];
+const CACHE="forge-shell-v19";
+const FILES=["./","./index.html","./styles.css","./app.js","./coach.js","./adaptive.js","./intelligence.js","./guides.js","./controls.js","./progress.js","./planner.js","./milestones.js","./performance.js","./training-tools.js","./coach-report.js","./forge-dialogs.js","./personalisation.js","./circuit-mode.js","./manifest.webmanifest","./icon.svg"];
 self.addEventListener("install",event=>{
  event.waitUntil((async()=>{
   const cache=await caches.open(CACHE);
