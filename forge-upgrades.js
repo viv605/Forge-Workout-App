@@ -140,7 +140,7 @@
     const [i,j]=button.dataset.editRemoveSet.split("-").map(Number);draft.exercises[i]?.sets.splice(j,1);draw();
    });
    root.querySelectorAll("[data-edit-add-set]").forEach(button=>button.onclick=()=>{
-    const entry=draft.exercises[Number(button.dataset.editAddSet)];if(entry)entry.sets.push({weight:"",reps:"",target:"",unit:"reps",perSide:false,note:"",done:false,type:"Working"});draw();
+    const entry=draft.exercises[Number(button.dataset.editAddSet)];if(entry){const sample=entry.sets[0]||{};entry.sets.push({weight:"",reps:"",target:sample.target||"",unit:sample.unit||"reps",perSide:!!sample.perSide,note:"",done:false,type:"Working"});}draw();
    });
    root.querySelector("#forgeEditAddExerciseBtn").onclick=()=>{
     const id=root.querySelector("#forgeEditAddExercise").value,exercise=allExercises().find(item=>item.id===id);
@@ -152,7 +152,7 @@
    root.querySelector("#forgeSaveWorkoutEdits").onclick=async()=>{
     draft.name=String(draft.name||"").trim();draft.notes=String(draft.notes||"").trim();
     if(!draft.name)return toast("Enter a workout name");
-    if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(draft.date||"")))return toast("Choose a valid workout date");
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(String(draft.date||"")))return toast("Choose a valid workout date");
     if(!draft.exercises.length)return toast("Keep at least one exercise in the workout");
     if(draft.exercises.some(entry=>!entry.exerciseId||!Array.isArray(entry.sets)))return toast("Check the exercise entries before saving");
     if(!await window.forgeConfirm("Save these changes to the selected workout? Your existing workout record will be updated, and FORGE will create a safety snapshot first.",{title:"Save workout edits?",confirmLabel:"SAVE CHANGES"}))return;
