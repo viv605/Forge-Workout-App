@@ -1,4 +1,4 @@
-const CACHE="forge-shell-v17";
+const CACHE="forge-shell-v18";
 const FILES=["./","./index.html","./styles.css","./app.js","./coach.js","./adaptive.js","./intelligence.js","./guides.js","./controls.js","./progress.js","./planner.js","./milestones.js","./performance.js","./training-tools.js","./coach-report.js","./forge-dialogs.js","./personalisation.js","./manifest.webmanifest","./icon.svg"];
 self.addEventListener("install",event=>{
  event.waitUntil((async()=>{
@@ -10,7 +10,7 @@ self.addEventListener("install",event=>{
 self.addEventListener("activate",event=>{
  event.waitUntil((async()=>{
   const keys=await caches.keys();
-  await Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)));
+  await Promise.all(keys.filter(key=>key.startsWith("forge-shell-")&&key!==CACHE).map(key=>caches.delete(key)));
   await self.clients.claim();
  })());
 });
