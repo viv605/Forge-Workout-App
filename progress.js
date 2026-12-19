@@ -29,7 +29,7 @@
    const weekSets=weekSessions.reduce((n,session)=>n+(session.exercises||[]).reduce((a,entry)=>a+completed(entry).length,0),0);
    const shortDate=d=>d.toLocaleDateString(undefined,{day:"numeric",month:"short"});
    const sameMonth=start.getMonth()===end.getMonth()&&start.getFullYear()===end.getFullYear();
-   const label=sameMonth?start.getDate()+"–"+shortDate(end):shortDate(start)+"–"+shortDate(end);
+   const label=sameMonth?start.getDate()+"–"+end.getDate()+" "+end.toLocaleDateString(undefined,{month:"short"}):shortDate(start)+"–"+shortDate(end);
    weeks.push({label,startKey,endKey,sessions:weekSessions.length,sets:weekSets});
   }
   const periodStart=weeks[0].startKey,periodEnd=weeks[weeks.length-1].endKey;
