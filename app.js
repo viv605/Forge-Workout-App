@@ -43,6 +43,21 @@ function render(){
  $("#scheduleList").innerHTML=db.schedule.slice().sort((a,b)=>a.date.localeCompare(b.date)).map(s=>{let r=db.routines.find(x=>x.id===s.routineId);return `<div class="item-card"><div><h3>${esc(r?.name||"Deleted routine")}</h3><p>${s.date}</p></div><button class="mini-btn" data-unschedule="${s.id}">REMOVE</button></div>`}).join("")||'<div class="empty">No workouts scheduled yet.</div>';
  $$("[data-unschedule]").forEach(b=>b.onclick=()=>{db.schedule=db.schedule.filter(s=>s.id!==b.dataset.unschedule);save()});
  $("#userName").value=db.profile.name;$("#unitSelect").value=db.profile.unit;$("#autoTimer").checked=db.profile.autoTimer;$("#restDuration").value=db.profile.restDuration;
+ renderHomeInsights(count);
+}
+function renderHomeInsights(weekCount){
+ const totalSets=db.sessions.reduce((n,s)=>n+s.exercises.reduce((a,e)=>a+e.sets.filter(x=>x.done).length,0),0);
+ $("#dashWorkouts").textContent=db.sessions.length;
+ $("#dashWeek").textContent=weekCount;
+ $("#dashSets").textContent=totalSets;
+ const days=weekDates();
+ const counts=days.map(d=>db.sessions.filter(s=>s.date===dateKey(d)).length);
+ const max=Math.max(1,...counts);
+ $("#activityChart").innerHTML=days.map((d,i)=>{
+   const height=Math.max(5,Math.round(counts[i]/max*100));
+   return `<div class="activity-day"><div class="activity-bar-wrap"><div class="activity-bar ${counts[i]?"has-workout":""}" style="height:${height}%"></div></div><b>${counts[i]||""}</b><small>${d.toLocaleDateString(undefined,{weekday:"short"}).slice(0,1)}</small></div>`;
+ }).join("");
+ $("#activitySummary").textContent=`${counts.reduce((a,b)=>a+b,0)} SESSIONS THIS WEEK`;
 }
 function sessionCard(s){let sets=s.exercises.reduce((n,e)=>n+e.sets.filter(x=>x.done).length,0);return `<div class="item-card"><div><h3>${esc(s.name)}</h3><p>${s.date} · ${s.exercises.length} exercises · ${sets} sets</p></div><button class="mini-btn" data-session="${s.id}">VIEW</button></div>`}
 function renderExercises(){let q=($("#exerciseSearch")?.value||"").toLowerCase();let list=db.exercises.filter(e=>(e.name+" "+e.muscle+" "+e.equipment).toLowerCase().includes(q));$("#exerciseList").innerHTML=list.map(e=>`<div class="exercise-card" data-ex="${e.id}"><b>${esc(e.name)}</b><small>${e.muscle} · ${e.equipment}</small></div>`).join("");$$("[data-ex]").forEach(el=>el.onclick=()=>exerciseInfo(el.dataset.ex))}
