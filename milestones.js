@@ -28,7 +28,7 @@
   const unlocked=milestones.filter(x=>x.value(m)>=x.target).length;
   panel.innerHTML='<div class="section-heading"><h2>Milestones</h2><span>'+unlocked+' / '+milestones.length+' UNLOCKED</span></div><div class="milestone-summary"><b>'+unlocked+'</b><span>milestones earned · keep a steady, balanced routine</span></div><div class="milestone-groups">'+['Training consistency','Practice milestones','Long-term consistency'].map(group=>'<div class="milestone-group"><h3>'+group+'</h3><div class="stack">'+milestones.filter(x=>x.group===group).map(x=>{const value=x.value(m),ok=value>=x.target,pct=Math.min(100,Math.round(value/x.target*100));return '<article class="milestone-card '+(ok?'is-unlocked':'')+'"><div class="milestone-icon">'+x.icon+'</div><div class="milestone-main"><div class="milestone-top"><b>'+x.name+'</b><span>'+(ok?'UNLOCKED':'IN PROGRESS')+'</span></div><p>'+x.desc+'</p><div class="milestone-track"><i style="width:'+pct+'%"></i></div><small>'+Math.min(value,x.target)+' / '+x.target+' '+x.unit+'</small></div></article>';}).join('')+'</div></div>').join('')+'</div><p class="muted milestone-footnote">Milestones are calculated from saved workouts and completed sets on this device. They are a record of consistency, not a target to rush; recovery days remain part of a good programme.</p>';
   const baseUnlocked=(typeof achievementDefs!=='undefined'?achievementDefs.filter(x=>db.achievements.includes(x.id)).length:db.achievements.length);
-  $('#achievementCount').textContent=baseUnlocked+unlocked;
+  $('#achievementCount').textContent=baseUnlocked;
  }
  const baseRender=render;
  render=function(){baseRender();renderMilestones();};

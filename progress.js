@@ -1,24 +1,93 @@
 // FORGE Upgrade 7 — detailed progress dashboard
 (function(){
  const $=s=>document.querySelector(s);
- const done=e=>(e.sets||[]).filter(x=>x.done);
+ const completed=e=>(e?.sets||[]).filter(set=>set.done);
+ const working=e=>completed(e).filter(set=>set.type!=="Warm-up");
+ const pad=n=>String(n).padStart(2,"0");
+ const dateKey=d=>d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+ const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+ function recordLabel(record){
+  const quantity=record.quantity+" "+(record.unit==="seconds"?(record.perSide?"sec/side":"sec"):(record.perSide?"reps/side":"reps"));
+  return quantity+" · "+(record.date||"date not recorded");
+ }
  function renderPanel(){
-  const all=db.sessions.flatMap(s=>(s.exercises||[]).map(e=>({session:s,entry:e})));
-  const page=$('#progressPage');if(!page)return;
-  let panel=$('#progressInsights');
-  if(!panel){panel=document.createElement('section');panel.id='progressInsights';panel.className='progress-insights';const anchor=$('#workoutIntelligence');(anchor||page.querySelector('.stats-grid')).insertAdjacentElement('afterend',panel);}
-  const now=new Date(),weeks=[];
-  for(let w=3;w>=0;w--){const end=new Date(now);end.setDate(now.getDate()-w*7);const start=new Date(end);start.setDate(end.getDate()-6);const keys=[];for(let d=new Date(start);d<=end;d.setDate(d.getDate()+1))keys.push(d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'));const sessions=db.sessions.filter(s=>keys.includes(s.date));weeks.push({label:'W'+(4-w),sessions:sessions.length,sets:sessions.reduce((n,s)=>n+(s.exercises||[]).reduce((a,e)=>a+done(e).length,0),0)});}
-  const maxSessions=Math.max(1,...weeks.map(w=>w.sessions));
-  const chart=weeks.map(w=>'<div class="progress-week"><b>'+w.sessions+'</b><div class="progress-week-track"><i style="height:'+Math.max(4,w.sessions/maxSessions*100)+'%"></i></div><small>'+w.label+'</small><span>'+w.sets+' sets</span></div>').join('');
-  const muscle={};all.forEach(({entry})=>{const n=done(entry).length;if(!n)return;const ex=db.exercises.find(x=>x.id===entry.exerciseId);const name=ex?.muscle||'Other';muscle[name]=(muscle[name]||0)+n;});
-  const muscleRows=Object.entries(muscle).sort((a,b)=>b[1]-a[1]);const maxMuscle=Math.max(1,...muscleRows.map(x=>x[1]));
-  const muscleHTML=muscleRows.length?muscleRows.map(([name,count])=>'<div class="muscle-row"><div><b>'+name.replace(/[&<>\"]/g,'')+'</b><span>'+count+' sets</span></div><div class="muscle-track"><i style="width:'+(count/maxMuscle*100)+'%"></i></div></div>').join(''):'<div class="empty">Complete and save workouts to see muscle-group statistics.</div>';
-  const records={};all.forEach(({entry})=>{const ex=db.exercises.find(x=>x.id===entry.exerciseId);if(!ex)return;done(entry).filter(set=>set.type!=="Warm-up").forEach(set=>{const weight=Number(set.weight)||0,reps=Number(set.reps)||0;if(!records[ex.id]||weight>records[ex.id].weight||(weight===records[ex.id].weight&&reps>records[ex.id].reps))records[ex.id]={name:ex.name,weight,reps,date:entry.session.date||"",unit:set.unit||"reps",perSide:!!set.perSide};});});
-  const prs=Object.values(records).sort((a,b)=>b.weight-a.weight||b.reps-a.reps).slice(0,8);
-  const recordHTML=prs.length?prs.map(r=>'<div class="record-row"><div><b>'+r.name.replace(/[&<>\"]/g,'')+'</b><small>'+(r.reps||"—")+' '+(r.unit==="seconds"?(r.perSide?"sec/side":"sec"):(r.perSide?"reps/side":"reps"))+' · '+(r.date||"date not recorded")+'</small></div><strong>'+(r.weight>0?r.weight+' '+(db.profile.unit||'kg'):'Bodyweight')+'</strong></div>').join(''):'<div class="empty">Your completed exercise records will appear here.</div>';
-  const total=all.reduce((n,x)=>n+done(x.entry).length,0);
-  panel.innerHTML='<div class="section-heading"><h2>Progress dashboard</h2><span>LAST 4 WEEKS</span></div><div class="panel"><div class="progress-metrics"><div><b>'+db.sessions.length+'</b><small>TOTAL SESSIONS</small></div><div><b>'+total+'</b><small>COMPLETED SETS</small></div><div><b>'+Object.keys(records).length+'</b><small>EXERCISES LOGGED</small></div></div><div class="progress-week-chart">'+chart+'</div><p class="muted progress-footnote">Weekly totals use the most recent 28 days, grouped into rolling 7-day periods.</p></div><div class="panel progress-subpanel"><div class="section-heading"><h2>Sets by muscle group</h2><span>ALL TIME</span></div>'+muscleHTML+'</div><div class="panel progress-subpanel"><div class="section-heading"><h2>Top exercise records</h2><span>ALL TIME</span></div>'+recordHTML+'<p class="muted progress-footnote">Records show the highest completed working-set load per exercise; reps or seconds break ties. Warm-up sets are excluded.</p></div>';
+  const sessions=Array.isArray(db.sessions)?db.sessions:[];
+  const exercises=Array.isArray(db.exercises)?db.exercises:[];
+  const all=sessions.flatMap(session=>(session.exercises||[]).map(entry=>({session,entry})));
+  const page=$("#progressPage");if(!page)return;
+  let panel=$("#progressInsights");
+  if(!panel){panel=document.createElement("section");panel.id="progressInsights";panel.className="progress-insights";const anchor=$("#workoutIntelligence");(anchor||page.querySelector(".stats-grid")).insertAdjacentElement("afterend",panel);}
+
+  // Four consecutive seven-day windows, ending today. Summary cards use this same 28-day period.
+  const today=new Date(),todayStart=new Date(today.getFullYear(),today.getMonth(),today.getDate(),12);
+  const weeks=[];
+  for(let w=3;w>=0;w--){
+   const end=new Date(todayStart);end.setDate(todayStart.getDate()-w*7);
+   const start=new Date(end);start.setDate(end.getDate()-6);
+   const startKey=dateKey(start),endKey=dateKey(end);
+   const weekSessions=sessions.filter(session=>session.date>=startKey&&session.date<=endKey);
+   const weekSets=weekSessions.reduce((n,session)=>n+(session.exercises||[]).reduce((a,entry)=>a+completed(entry).length,0),0);
+   const shortDate=d=>d.toLocaleDateString(undefined,{day:"numeric",month:"short"});
+   const sameMonth=start.getMonth()===end.getMonth()&&start.getFullYear()===end.getFullYear();
+   const label=sameMonth?start.getDate()+"–"+end.getDate()+" "+end.toLocaleDateString(undefined,{month:"short"}):shortDate(start)+"–"+shortDate(end);
+   weeks.push({label,startKey,endKey,sessions:weekSessions.length,sets:weekSets});
+  }
+  const periodStart=weeks[0].startKey,periodEnd=weeks[weeks.length-1].endKey;
+  const recentSessions=sessions.filter(session=>session.date>=periodStart&&session.date<=periodEnd);
+  const recentSets=recentSessions.reduce((n,session)=>n+(session.exercises||[]).reduce((a,entry)=>a+completed(entry).length,0),0);
+  const recentExerciseIds=new Set(recentSessions.flatMap(session=>(session.exercises||[]).filter(entry=>completed(entry).length).map(entry=>entry.exerciseId)));
+  const maxSessions=Math.max(1,...weeks.map(week=>week.sessions));
+  const chart=weeks.map(week=>{
+   const height=Math.max(4,Math.round(week.sessions/maxSessions*100));
+   const description=week.label+" · "+week.sessions+" workouts · "+week.sets+" completed sets";
+   return '<div class="progress-week" title="'+esc(description)+'" aria-label="'+esc(description)+'"><b>'+week.sessions+'</b><div class="progress-week-track"><i style="height:'+height+'%"></i></div><small>'+esc(week.label)+'</small><span>'+week.sets+' sets</span></div>';
+  }).join("");
+
+  // Muscle totals are all-time completed sets (including warm-up sets).
+  const muscle={};
+  all.forEach(({entry})=>{
+   const count=completed(entry).length;if(!count)return;
+   const exercise=exercises.find(item=>item.id===entry.exerciseId);
+   const name=exercise?.muscle||"Other";
+   muscle[name]=(muscle[name]||0)+count;
+  });
+  const muscleRows=Object.entries(muscle).sort((a,b)=>b[1]-a[1]);
+  const maxMuscle=Math.max(1,...muscleRows.map(row=>row[1]));
+  const muscleHTML=muscleRows.length?muscleRows.map(([name,count])=>
+   '<div class="muscle-row"><div><b>'+esc(name)+'</b><span>'+count+' sets</span></div><div class="muscle-track"><i style="width:'+(count/maxMuscle*100)+'%"></i></div></div>'
+  ).join(""):'<div class="empty">Complete and save workouts to see muscle-group statistics.</div>';
+
+  // One highest working-set result per exercise and measurement type. Reps and seconds are never compared.
+  const records={};
+  all.forEach(({session,entry})=>{
+   const exercise=exercises.find(item=>item.id===entry.exerciseId);if(!exercise)return;
+   working(entry).forEach(set=>{
+    const quantity=Number(set.reps)||0,weight=Number(set.weight)||0;
+    if(quantity<=0)return;
+    const unit=set.unit==="seconds"?"seconds":"reps",perSide=!!set.perSide;
+    const key=[exercise.id,unit,perSide?"side":"total"].join("|");
+    const candidate={id:exercise.id,name:exercise.name,weight,quantity,date:session.date||"",unit,perSide};
+    const current=records[key];
+    if(!current||candidate.weight>current.weight||(candidate.weight===current.weight&&candidate.quantity>current.quantity))records[key]=candidate;
+   });
+  });
+  const prs=Object.values(records).sort((a,b)=>b.date.localeCompare(a.date)||a.name.localeCompare(b.name)).slice(0,8);
+  const recordHTML=prs.length?prs.map(record=>
+   '<div class="record-row"><div><b>'+esc(record.name)+'</b><small>'+esc(recordLabel(record))+'</small></div><strong>'+(record.weight>0?record.weight+' '+esc(db.profile.unit||"kg"):'Bodyweight')+'</strong></div>'
+  ).join(""):'<div class="empty">Your completed exercise records will appear here.</div>';
+
+  panel.innerHTML=
+   '<div class="section-heading"><h2>Progress dashboard</h2><span>LAST 28 DAYS</span></div>'+
+   '<div class="panel"><div class="progress-metrics">'+
+    '<div><b>'+recentSessions.length+'</b><small>WORKOUTS · 28 DAYS</small></div>'+
+    '<div><b>'+recentSets+'</b><small>COMPLETED SETS · 28 DAYS</small></div>'+
+    '<div><b>'+recentExerciseIds.size+'</b><small>EXERCISES TRAINED · 28 DAYS</small></div>'+
+   '</div><div class="progress-chart-heading"><b>WEEKLY ACTIVITY</b><span>OLDEST → NEWEST</span></div><div class="progress-week-chart">'+chart+'</div>'+
+   '<p class="muted progress-footnote">Set totals include completed warm-up sets. Each bar covers one seven-day period; summary cards and weekly bars use the same last-28-days window.</p></div>'+
+   '<div class="panel progress-subpanel"><div class="section-heading"><h2>Sets by muscle group</h2><span>ALL TIME</span></div>'+muscleHTML+
+   '<p class="muted progress-footnote">Counts all completed sets, including sets marked as warm-ups.</p></div>'+
+   '<div class="panel progress-subpanel"><div class="section-heading"><h2>Latest exercise records</h2><span>ALL TIME</span></div>'+recordHTML+
+   '<p class="muted progress-footnote">Highest completed working-set load per exercise and measurement type. Reps and seconds are kept separate; warm-up sets are excluded.</p></div>';
  }
  const baseRender=render;render=function(){baseRender();renderPanel();};
  renderPanel();
