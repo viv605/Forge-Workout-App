@@ -277,3 +277,28 @@ main{padding:22px 18px}.page{display:none}.page.active{display:block}.eyebrow{co
 .forge-smart-insights p{font-size:10px;line-height:1.5;margin:8px 0}
 .forge-insight-meta{font-size:8px;line-height:1.5;color:var(--green);margin:8px 0}
 .forge-smart-insights small{display:block;font-size:8px;line-height:1.45;color:var(--muted)}
+
+
+/* FORGE branded confirmation dialogs */
+.forge-dialog-backdrop{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:20px;background:rgba(2,5,3,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);animation:forgeDialogFade .16s ease-out}
+.forge-dialog-backdrop.hidden{display:none}
+.forge-dialog-card{width:100%;max-width:390px;background:linear-gradient(155deg,#172019 0%,#0d120e 65%);border:1px solid #435a32;border-radius:22px;padding:23px 21px 19px;box-shadow:0 22px 70px rgba(0,0,0,.62),0 0 34px rgba(163,255,18,.07);animation:forgeDialogRise .19s ease-out}
+.forge-dialog-mark{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:rgba(163,255,18,.12);border:1px solid rgba(163,255,18,.28);color:var(--green);font-size:20px;font-weight:900;margin-bottom:15px}
+.forge-dialog-mark.is-danger{background:rgba(255,86,86,.12);border-color:rgba(255,110,110,.32);color:#ff8585}
+.forge-dialog-mark.is-info{background:rgba(120,174,255,.12);border-color:rgba(120,174,255,.3);color:#8ebcff}
+.forge-dialog-eyebrow{font-size:8px;letter-spacing:.17em;font-weight:850;color:var(--green);margin-bottom:8px}
+.forge-dialog-mark.is-danger~.forge-dialog-eyebrow{color:#ff8585}
+.forge-dialog-mark.is-info~.forge-dialog-eyebrow{color:#8ebcff}
+.forge-dialog-card h2{font-size:21px;line-height:1.2;color:var(--text);margin:0 0 9px}
+.forge-dialog-card p{font-size:11px;line-height:1.6;color:var(--muted);margin:0 0 20px}
+.forge-dialog-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.forge-dialog-actions button{min-height:45px;border-radius:11px;padding:10px 8px;font-size:9px;font-weight:900;letter-spacing:.07em;cursor:pointer;transition:transform .12s ease,filter .12s ease}
+.forge-dialog-actions button:active{transform:scale(.98)}
+.forge-dialog-cancel{background:#151d17;border:1px solid #35443a;color:#d2dbd3}
+.forge-dialog-confirm{background:var(--green);border:1px solid var(--green);color:#10170b;box-shadow:0 5px 16px rgba(163,255,18,.14)}
+.forge-dialog-confirm.is-danger{background:#e34e56;border-color:#e34e56;color:#fff;box-shadow:0 5px 16px rgba(227,78,86,.16)}
+.forge-dialog-actions button:focus-visible{outline:2px solid #fff;outline-offset:3px}
+@keyframes forgeDialogFade{from{opacity:0}to{opacity:1}}
+@keyframes forgeDialogRise{from{opacity:0;transform:translateY(9px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:360px){.forge-dialog-backdrop{padding:15px}.forge-dialog-card{padding:20px 17px 16px;border-radius:19px}.forge-dialog-card h2{font-size:19px}.forge-dialog-actions{gap:7px}.forge-dialog-actions button{font-size:8px}}
+@media(prefers-reduced-motion:reduce){.forge-dialog-backdrop,.forge-dialog-card{animation:none}.forge-dialog-actions button{transition:none}}
