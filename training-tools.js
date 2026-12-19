@@ -75,7 +75,7 @@
     input.setAttribute("aria-label",unitLabel(set));
    });
    const target=document.createElement("p");target.className="session-target-hint";
-   target.textContent="TARGET · "+(sample.note?sample.note+" · ":"")+targetLabel(sample);
+   target.textContent="TARGET · "+(sample.note&&/\d/.test(sample.note)?sample.note:targetLabel(sample));
    const heading=card.querySelector(".section-heading");
    if(heading)heading.insertAdjacentElement("afterend",target);
    const actions=card.querySelector(".session-exercise-actions")||heading;
@@ -122,6 +122,7 @@
     card.appendChild(substitute);
    }
   });
+  if(session.pausedAt)root.querySelectorAll(".set-kind-btn,.target-timer,.session-exercise-actions button,.session-substitution button,.session-substitution select,.exercise-session-note textarea,.session-prep-tools input,.session-prep-tools select,.session-prep-tools textarea").forEach(el=>el.disabled=true);
   const finish=$("#finishSession");
   if(finish&&!finish.dataset.forgeWrapped){
    const original=finish.onclick;finish.dataset.forgeWrapped="1";
