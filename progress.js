@@ -71,7 +71,7 @@
     if(!current||candidate.weight>current.weight||(candidate.weight===current.weight&&candidate.quantity>current.quantity))records[key]=candidate;
    });
   });
-  const prs=Object.values(records).sort((a,b)=>b.weight-a.weight||b.quantity-a.quantity||a.name.localeCompare(b.name)).slice(0,8);
+  const prs=Object.values(records).sort((a,b)=>b.date.localeCompare(a.date)||a.name.localeCompare(b.name)).slice(0,8);
   const recordHTML=prs.length?prs.map(record=>
    '<div class="record-row"><div><b>'+esc(record.name)+'</b><small>'+esc(recordLabel(record))+'</small></div><strong>'+(record.weight>0?record.weight+' '+esc(db.profile.unit||"kg"):'Bodyweight')+'</strong></div>'
   ).join(""):'<div class="empty">Your completed exercise records will appear here.</div>';
@@ -86,7 +86,7 @@
    '<p class="muted progress-footnote">Each bar covers a separate seven-day period. Summary cards and weekly bars use the same last-28-days window.</p></div>'+
    '<div class="panel progress-subpanel"><div class="section-heading"><h2>Sets by muscle group</h2><span>ALL TIME</span></div>'+muscleHTML+
    '<p class="muted progress-footnote">Counts all completed sets, including sets marked as warm-ups.</p></div>'+
-   '<div class="panel progress-subpanel"><div class="section-heading"><h2>Top exercise records</h2><span>ALL TIME</span></div>'+recordHTML+
+   '<div class="panel progress-subpanel"><div class="section-heading"><h2>Latest exercise records</h2><span>ALL TIME</span></div>'+recordHTML+
    '<p class="muted progress-footnote">Highest completed working-set load per exercise and measurement type. Reps and seconds are kept separate; warm-up sets are excluded.</p></div>';
  }
  const baseRender=render;render=function(){baseRender();renderPanel();};
