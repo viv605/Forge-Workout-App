@@ -83,7 +83,7 @@
     '<div><b>'+recentSets+'</b><small>COMPLETED SETS · 28 DAYS</small></div>'+
     '<div><b>'+recentExerciseIds.size+'</b><small>EXERCISES TRAINED · 28 DAYS</small></div>'+
    '</div><div class="progress-chart-heading"><b>WEEKLY ACTIVITY</b><span>OLDEST → NEWEST</span></div><div class="progress-week-chart">'+chart+'</div>'+
-   '<p class="muted progress-footnote">Each bar covers a separate seven-day period. Summary cards and weekly bars use the same last-28-days window.</p></div>'+
+   '<p class="muted progress-footnote">Set totals include completed warm-up sets. Each bar covers one seven-day period; summary cards and weekly bars use the same last-28-days window.</p></div>'+
    '<div class="panel progress-subpanel"><div class="section-heading"><h2>Sets by muscle group</h2><span>ALL TIME</span></div>'+muscleHTML+
    '<p class="muted progress-footnote">Counts all completed sets, including sets marked as warm-ups.</p></div>'+
    '<div class="panel progress-subpanel"><div class="section-heading"><h2>Latest exercise records</h2><span>ALL TIME</span></div>'+recordHTML+
