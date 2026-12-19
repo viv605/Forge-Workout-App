@@ -73,4 +73,4 @@
   });
   refreshSelection();
  };
-})();\n
+})();
