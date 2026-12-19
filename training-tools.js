@@ -15,13 +15,10 @@
   "Romanian Deadlift":["Single-Leg Romanian Deadlift","Glute Bridge"],
   "Lat Pulldown":["Pull-Up"],
   "Seated Cable Row":["One-Arm Dumbbell Row"],
-  "One-Arm Dumbbell Row":["Seated Cable Row","Pull-Up"],
+  "One-Arm Dumbbell Row":["Seated Cable Row"],
   "Barbell Curl":["Hammer Curl"],
   "Preacher Curl":["Hammer Curl","Barbell Curl"],
-  "Dumbbell Shoulder Press":["Push-Up"],
-  "Lateral Raise":["Y-T-W"],
   "Triceps Pushdown":["Overhead Triceps Extension"],
-  "Calf Raise":["Bodyweight Calf Raise"],
   "Pull-Up":["Lat Pulldown"]
  };
  function alternativesFor(exercise){
