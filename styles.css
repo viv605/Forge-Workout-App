@@ -38,3 +38,15 @@ main{padding:22px 18px}.page{display:none}.page.active{display:block}.eyebrow{co
 .coach-day-chip span{font-size:8px;color:var(--text);overflow-wrap:anywhere}
 .coach-day-chip.rest{background:#171b18;border-color:var(--line)}
 .coach-day-chip.rest b{color:var(--muted)}
+
+/* Adaptive training builder */
+.adaptive-preview{display:grid;gap:8px;margin:12px 0}
+.adaptive-day{background:#0d130e;border:1px solid var(--line);border-radius:12px;padding:12px}
+.adaptive-day-head{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:9px;letter-spacing:.1em;margin-bottom:7px}
+.adaptive-day-head b{color:var(--green)}
+.adaptive-day strong{font-size:13px}
+.adaptive-day ul{margin:8px 0 0;padding-left:17px;color:var(--muted);font-size:11px;line-height:1.7}
+.adaptive-day p{margin:6px 0 0;font-size:11px}
+.adaptive-history{border-top:1px solid var(--line);margin-top:12px;padding-top:10px}
+.adaptive-history>b{font-size:9px;letter-spacing:.12em;color:var(--green)}
+.adaptive-history p{font-size:10px;margin:6px 0}
