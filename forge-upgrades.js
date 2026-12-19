@@ -189,7 +189,7 @@
   const options=[];
   Object.keys(groups).forEach(key=>{
    const group=groups[key],unitLabel=group.unit==="seconds"?"seconds":"reps",sideLabel=group.side?" · per side":"";
-   if(group.load)options.push({key:key+"|load",unit:group.unit,side:group.side,valueType:"load",label:"Load · "+unitLabel+sideLabel});
+   if(group.load)options.push({key:key+"|load",unit:group.unit,side:group.side,valueType:"load",label:"Load ( "+String(db.profile?.unit||"kg")+" ) · "+(group.unit==="seconds"?"time-based sets":"rep-based sets")+sideLabel});
    if(group.quantity)options.push({key:key+"|quantity",unit:group.unit,side:group.side,valueType:"quantity",label:(group.unit==="seconds"?"Time":"Reps")+sideLabel});
   });
   return options;
