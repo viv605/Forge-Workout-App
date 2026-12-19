@@ -60,6 +60,55 @@
   editButton.type="button";editButton.className="secondary full";editButton.id="editSavedWorkout";editButton.textContent="EDIT THIS WORKOUT";
   if(close)close.insertAdjacentElement("beforebegin",editButton);
   editButton.onclick=()=>editSavedWorkout(sessionId);
+  const duplicateButton=document.createElement("button");
+  duplicateButton.type="button";duplicateButton.className="secondary full";duplicateButton.id="duplicateSavedWorkout";
+  duplicateButton.textContent="DUPLICATE AS NEW WORKOUT";
+  if(close)close.insertAdjacentElement("beforebegin",duplicateButton);
+  duplicateButton.onclick=async()=>{
+   const current=allSessions().find(item=>item.id===sessionId);
+   if(!current){toast("Workout not found");return;}
+   if(!Array.isArray(current.exercises)||!current.exercises.length){toast("This workout has no exercises to duplicate");return;}
+   if(db.active){
+    if(await window.forgeConfirm("A workout is already in progress. Open that workout instead? The saved workout will not be duplicated.",{title:"Workout already in progress",confirmLabel:"OPEN ACTIVE WORKOUT"})){
+     closeModal();openSession();
+    }
+    return;
+   }
+   if(!await window.forgeConfirm("Create a new workout using the same exercises and set layout? Previous weights and reps will be copied as starting points, but every set will be marked incomplete. Your saved workout will remain unchanged.",{title:"Duplicate this workout?",confirmLabel:"CREATE NEW WORKOUT"}))return;
+   const originalActive=db.active;
+   const originalStorage=localStorage.getItem(STORAGE_KEY);
+   const exercises=current.exercises.map(entry=>({
+    exerciseId:entry.exerciseId,
+    exerciseNote:String(entry.exerciseNote||""),
+    sets:(Array.isArray(entry.sets)?entry.sets:[]).map(set=>({
+     weight:set.weight??"",
+     reps:set.reps??"",
+     target:set.target??"",
+     unit:set.unit||"reps",
+     perSide:!!set.perSide,
+     note:String(set.note||""),
+     type:set.type==="Warm-up"?"Warm-up":"Working",
+     done:false
+    }))
+   }));
+   db.active={
+    id:id(),
+    name:"Copy of "+String(current.name||"Workout").slice(0,48),
+    started:Date.now(),
+    exercises:exercises
+   };
+   try{
+    localStorage.setItem(STORAGE_KEY,JSON.stringify(db));
+    render();
+    closeModal();
+    openSession();
+    toast("Duplicate workout ready");
+   }catch(error){
+    db.active=originalActive;
+    try{if(originalStorage===null)localStorage.removeItem(STORAGE_KEY);else localStorage.setItem(STORAGE_KEY,originalStorage);}catch(restoreError){}
+    toast("Could not create the duplicate. Your saved workout is unchanged.");
+   }
+  };
   const deleteButton=document.createElement("button");
   deleteButton.type="button";deleteButton.className="danger full";deleteButton.id="deleteSavedWorkout";
   deleteButton.textContent="DELETE THIS WORKOUT";
