@@ -21,7 +21,7 @@
      const weight=Number(set.weight)||0,quantity=Number(set.reps)||0;
      if(quantity>0&&(!bests[name]||weight>bests[name].weight||(weight===bests[name].weight&&quantity>bests[name].quantity)))bests[name]={weight,quantity,unit:set.unit||"reps",perSide:!!set.perSide,date:s.date};
     });
-    return "  - "+name+": "+work.length+" working sets"+(warm?", "+warm+" warm-up":"")+(sets.length?" ("+sets.map(x=>(x.weight?x.weight+" "+(db.profile.unit||"kg")+" · ":"")+(x.reps||"—")+" "+(x.unit==="seconds"?(x.perSide?"sec/side":"sec"):(x.perSide?"reps/side":"reps"))).join(", ")+")":"");
+    return "  - "+name+": "+work.length+" working sets"+(warm?", "+warm+" warm-up":"")+(sets.length?" ("+sets.map(x=>(x.weight?x.weight+" "+(db.profile.unit||"kg")+" · ":"")+(x.reps||"—")+" "+(x.unit==="seconds"?(x.perSide?"sec/side":"sec"):(x.perSide?"reps/side":"reps"))).join(", ")+")":"")+(entry.exerciseNote?"\n    Note: "+entry.exerciseNote:"");
    }).join("\n");
    return s.date+" — "+s.name+(s.duration?" · "+s.duration+" min":"")+"\n"+exercises+(s.feedback?"\n  Session feel: "+s.feedback:"")+(s.warmupDone?"\n  Warm-up checklist: completed":"")+(s.cooldownDone?"\n  Cool-down checklist: completed":"")+(s.notes?"\n  Notes: "+s.notes:"");
   });
