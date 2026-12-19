@@ -2,8 +2,8 @@
 (function(){
  const $=s=>document.querySelector(s);
  const done=e=>(e.sets||[]).filter(x=>x.done);
- const all=db.sessions.flatMap(s=>(s.exercises||[]).map(e=>({session:s,entry:e})));
  function renderPanel(){
+  const all=db.sessions.flatMap(s=>(s.exercises||[]).map(e=>({session:s,entry:e})));
   const page=$('#progressPage');if(!page)return;
   let panel=$('#progressInsights');
   if(!panel){panel=document.createElement('section');panel.id='progressInsights';panel.className='progress-insights';const anchor=$('#workoutIntelligence');(anchor||page.querySelector('.stats-grid')).insertAdjacentElement('afterend',panel);}
