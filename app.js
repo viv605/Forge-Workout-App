@@ -153,7 +153,7 @@ function openSessionExercisePicker(){
  draw();
 }
 function renderSessionModal(){let s=db.active;if(!s)return;modal(`<div class="eyebrow">ACTIVE SESSION</div><h2>${esc(s.name)}</h2><p class="muted">Started ${new Date(s.started).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}. Your changes save automatically.</p><div id="activeExercises"></div><button class="secondary full" id="addSessionExercise">＋ ADD EXERCISE</button><button class="primary full" id="finishSession">FINISH WORKOUT</button><button class="danger full" id="cancelSession">CANCEL WORKOUT</button>`);
- const draw=()=>{let wrap=$("#activeExercises");wrap.innerHTML=s.exercises.map((e,i)=>{let ex=db.exercises.find(x=>x.id===e.exerciseId);return `<div class="panel" style="margin:12px 0"><div class="section-heading"><h2>${esc(ex?.name||"Exercise")}</h2><button class="text-btn" data-addset="${i}">＋ SET</button></div><div class="set-row"><small>SET</small><small>WEIGHT (${db.profile.unit})</small><small>REPS</small><small>✓</small></div>${e.sets.map((set,j)=>`<div class="set-row"><span>${j+1}</span><input type="number" min="0" step="0.5" placeholder="0" value="${esc(set.weight)}" data-weight="${i}-${j}"><input type="number" min="0" step="1" placeholder="0" value="${esc(set.reps)}" data-reps="${i}-${j}"><input type="checkbox" ${set.done?"checked":""} data-done="${i}-${j}" aria-label="Set completed"></div>`).join("")}<p class="muted" style="font-size:10px">Previous: ${previousFor(e.exerciseId)}</p></div>`}).join("")||'<div class="empty workout-empty-state"><b>Your workout is empty</b><span>Add exercises to build this session.</span></div>';$$("[data-weight]").forEach(x=>x.onchange=()=>{let [i,j]=x.dataset.weight.split("-").map(Number);s.exercises[i].sets[j].weight=x.value;persistActive()});$$("[data-reps]").forEach(x=>x.onchange=()=>{let [i,j]=x.dataset.reps.split("-").map(Number);s.exercises[i].sets[j].reps=x.value;persistActive()});$$("[data-done]").forEach(x=>x.onchange=()=>{let [i,j]=x.dataset.done.split("-").map(Number);s.exercises[i].sets[j].done=x.checked;persistActive();if(x.checked&&db.profile.autoTimer)startRestTimer()});$$("[data-addset]").forEach(x=>x.onclick=()=>{const sets=s.exercises[+x.dataset.addset].sets,previous=sets[sets.length-1]||{};sets.push({weight:"",reps:"",target:previous.target||"",unit:previous.unit||"reps",perSide:!!previous.perSide,note:previous.note||"",done:false,type:"Working"});persistActive();renderSessionModal()})};draw();
+ const draw=()=>{let wrap=$("#activeExercises");wrap.innerHTML=s.exercises.map((e,i)=>{let ex=db.exercises.find(x=>x.id===e.exerciseId);return `<div class="panel" style="margin:12px 0"><div class="section-heading"><h2>${esc(ex?.name||"Exercise")}</h2><button class="text-btn" data-addset="${i}">＋ SET</button></div><div class="set-row"><small>SET</small><small>WEIGHT (${db.profile.unit})</small><small>REPS</small><small>✓</small></div>${e.sets.map((set,j)=>`<div class="set-row"><span>${j+1}</span><input type="number" min="0" step="0.5" placeholder="0" value="${esc(set.weight)}" data-weight="${i}-${j}"><input type="number" min="0" step="1" placeholder="0" value="${esc(set.reps)}" data-reps="${i}-${j}"><input type="checkbox" ${set.done?"checked":""} data-done="${i}-${j}" aria-label="Set completed"></div>`).join("")}<p class="muted" style="font-size:10px">Previous: ${previousFor(e.exerciseId)}</p></div>`}).join("")||'<div class="empty workout-empty-state"><b>Your workout is empty</b><span>Add exercises to build this session.</span></div>';$("[data-weight]").forEach(x=>{const saveValue=()=>{let [i,j]=x.dataset.weight.split("-").map(Number);if(s.exercises[i]?.sets[j]){s.exercises[i].sets[j].weight=x.value;persistActive()}};x.oninput=saveValue;x.onchange=saveValue});$("[data-reps]").forEach(x=>{const saveValue=()=>{let [i,j]=x.dataset.reps.split("-").map(Number);if(s.exercises[i]?.sets[j]){s.exercises[i].sets[j].reps=x.value;persistActive()}};x.oninput=saveValue;x.onchange=saveValue});$$("[data-done]").forEach(x=>x.onchange=()=>{let [i,j]=x.dataset.done.split("-").map(Number);s.exercises[i].sets[j].done=x.checked;persistActive();if(x.checked&&db.profile.autoTimer)startRestTimer()});$$("[data-addset]").forEach(x=>x.onclick=()=>{const sets=s.exercises[+x.dataset.addset].sets,previous=sets[sets.length-1]||{};sets.push({weight:"",reps:"",target:previous.target||"",unit:previous.unit||"reps",perSide:!!previous.perSide,note:previous.note||"",done:false,type:"Working"});persistActive();renderSessionModal()})};draw();
  $("#addSessionExercise").onclick=()=>openSessionExercisePicker();
  $("#finishSession").onclick=async()=>{let sets=s.exercises.reduce((n,e)=>n+e.sets.filter(x=>x.done).length,0);if(!sets&&!await window.forgeConfirm("You have not marked any sets as complete. Do you still want to save this workout?",{title:"Finish without completed sets?",confirmLabel:"FINISH ANYWAY"}))return;db.sessions.push({id:s.id,name:s.name,date:dateKey(),started:s.started,ended:Date.now(),exercises:JSON.parse(JSON.stringify(s.exercises))});db.active=null;save();closeModal();toast("Workout saved. Great work!")};
  $("#cancelSession").onclick=async()=>{if(await window.forgeConfirm("This session and its unsaved entries will be discarded. This cannot be undone.",{title:"Cancel this workout?",confirmLabel:"DISCARD WORKOUT",danger:true})){db.active=null;save();closeModal()}};
@@ -207,5 +207,63 @@ document.addEventListener("click",event=>{
  openSavedSession(button.dataset.session);
 });
 $("#profileBtn").textContent=(db.profile.name||"F").slice(0,1).toUpperCase();
-if("serviceWorker"in navigator&&location.protocol.startsWith("http"))window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(reg=>reg.update()).catch(()=>{}));
+if("serviceWorker"in navigator&&location.protocol.startsWith("http")){
+ let hadController=!!navigator.serviceWorker.controller;
+ let userHasInteracted=false;
+ const markInteraction=()=>{userHasInteracted=true;};
+ document.addEventListener("pointerdown",markInteraction,{once:true,capture:true});
+ document.addEventListener("keydown",markInteraction,{once:true,capture:true});
+ function flushVisibleWorkout(){
+  if(!db.active)return true;
+  const apply=(selector,attribute,field)=>{
+   document.querySelectorAll(selector).forEach(input=>{
+    const parts=String(input.dataset[attribute]||"").split("-").map(Number),i=parts[0],j=parts[1];
+    const set=db.active?.exercises?.[i]?.sets?.[j];if(set)set[field]=input.value;
+   });
+  };
+  apply("[data-weight]","weight","weight");
+  apply("[data-reps]","reps","reps");
+  apply("[data-circuit-weight]","circuitWeight","weight");
+  apply("[data-circuit-quantity]","circuitQuantity","reps");
+  document.querySelectorAll("[data-done]").forEach(input=>{
+   const [i,j]=input.dataset.done.split("-").map(Number),set=db.active?.exercises?.[i]?.sets?.[j];if(set)set.done=input.checked;
+  });
+  document.querySelectorAll("[data-circuit-done]").forEach(input=>{
+   const [i,j]=input.dataset.circuitDone.split("-").map(Number),set=db.active?.exercises?.[i]?.sets?.[j];if(set)set.done=input.checked;
+  });
+  const feedback=$("#forgeSessionFeedback"),notes=$("#forgeSessionNote"),warmup=$("#forgeWarmup"),cooldown=$("#forgeCooldown");
+  if(feedback)db.active.feedback=feedback.value;
+  if(notes)db.active.notes=notes.value;
+  if(warmup)db.active.warmupDone=warmup.checked;
+  if(cooldown)db.active.cooldownDone=cooldown.checked;
+  document.querySelectorAll(".exercise-session-note textarea").forEach((input,index)=>{const entry=db.active?.exercises?.[index];if(entry)entry.exerciseNote=input.value;});
+  try{localStorage.setItem(KEY,JSON.stringify(db));return true;}catch(error){return false;}
+ }
+ function showUpdateNotice(){
+  if($("#forgeUpdateNotice"))return;
+  const notice=document.createElement("aside");
+  notice.id="forgeUpdateNotice";notice.setAttribute("role","status");
+  notice.innerHTML='<div class="forge-update-copy"><b>FORGE UPDATE READY</b><small>Your saved workouts stay on this device.</small></div><div class="forge-update-actions"><button type="button" id="forgeUpdateNow">UPDATE NOW</button><button type="button" id="forgeUpdateLater" aria-label="Dismiss update notice">×</button></div>';
+  document.body.appendChild(notice);
+  $("#forgeUpdateNow").onclick=()=>{if(!flushVisibleWorkout()){toast("Could not save this workout. Keep FORGE open and try again.");return;}window.location.reload();};
+  $("#forgeUpdateLater").onclick=()=>notice.remove();
+ }
+ navigator.serviceWorker.addEventListener("controllerchange",()=>{
+  if(!hadController){hadController=true;return;}
+  if(!userHasInteracted||document.visibilityState==="hidden"){
+   if(flushVisibleWorkout())window.location.reload();else showUpdateNotice();
+   return;
+  }
+  showUpdateNotice();
+ });
+ function checkForUpdate(){
+  if(document.visibilityState!=="visible")return;
+  navigator.serviceWorker.getRegistration().then(reg=>{if(reg)reg.update().catch(()=>{});}).catch(()=>{});
+ }
+ window.addEventListener("load",()=>{
+  navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(reg=>reg.update().catch(()=>{})).catch(()=>{});
+ });
+ window.addEventListener("pageshow",checkForUpdate);
+ document.addEventListener("visibilitychange",checkForUpdate);
+}
 render();
