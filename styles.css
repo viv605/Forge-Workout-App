@@ -405,3 +405,8 @@ main{padding:22px 18px}.page{display:none}.page.active{display:block}.eyebrow{co
 .circuit-round-nav button:disabled,.circuit-rest-panel button:disabled{opacity:.35;cursor:not-allowed}
 .circuit-round-footnote{font-size:8px;line-height:1.5;color:var(--muted);margin:11px 2px 0}
 @media(max-width:360px){.circuit-mode-toolbar{padding:9px}.circuit-mode-toolbar button{font-size:8px;padding:8px}.circuit-exercise-card{padding:10px}.circuit-exercise-title h3{font-size:12px}.circuit-round-header h2{font-size:22px}.circuit-rest-panel{align-items:flex-start;flex-direction:column}.circuit-rest-panel button{width:100%}}
+
+/* Exercise removal is available in both workout layouts */
+.circuit-remove{margin-top:8px;color:#ff8585;border-color:#633033;background:#241415;width:100%}
+.circuit-remove:disabled{opacity:.35;cursor:not-allowed}
+.session-exercise-actions .session-remove-btn{min-height:30px}
