@@ -118,7 +118,7 @@
   if(restore)restore.onclick=async()=>{
    const latest=readSafetySnapshot();if(!latest?.data)return toast("No valid safety snapshot found");
    if(!await window.forgeConfirm("Restore the safety snapshot from "+dateTime(latest.createdAt)+"? Current app data will be replaced.",{title:"Restore safety snapshot?",confirmLabel:"RESTORE SNAPSHOT",danger:true}))return;
-   db={...fresh(),...latest.data,profile:{...fresh().profile,...(latest.data.profile||{})}};
+   db=normalizeDatabase(latest.data);
    db.favourites=Array.isArray(db.favourites)?db.favourites:[];
    save();toast("Safety snapshot restored");
   };
