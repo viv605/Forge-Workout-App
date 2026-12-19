@@ -1,6 +1,7 @@
 // FORGE Build 28.2 — optional exercise grouping for active workouts.
 (function(){
  const selected=new Set();
+ let lastSessionId=null;
  const escText=value=>String(value??"").replace(/[&<>"']/g,char=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[char]));
  const persist=()=>{try{persistActive();}catch(error){toast("Could not save exercise groups. Check device storage.");}};
  const groupedEntries=()=>new Map((db.active?.exercises||[]).filter(entry=>entry.groupId).map(entry=>[entry.groupId,entry.groupName||"Superset"]));
@@ -10,6 +11,7 @@
   baseRenderSessionModal();
   const session=db.active,root=$("#modalContent"),wrap=$("#activeExercises");
   if(!session||!root||!wrap)return;
+  if(lastSessionId!==session.id){selected.clear();lastSessionId=session.id;}
   const entries=session.exercises||[];
   const groups=groupedEntries();
   const paused=!!session.pausedAt;
