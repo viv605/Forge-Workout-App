@@ -140,9 +140,17 @@
    resetButton.onclick=async()=>{safetySnapshot("before-reset");if(original)await original();renderDataProtection();};
   }
  }
- function renderPersonalisation(){
-  renderLibrary();routineActions();renderDataProtection();patchBackupActions();
+ function syncNavigation(){
+  const tabs=$(".tab");
+  tabs.forEach(tab=>{
+   const active=tab.classList.contains("active");
+   if(active)tab.setAttribute("aria-current","page");else tab.removeAttribute("aria-current");
+  });
  }
+ function renderPersonalisation(){
+  renderLibrary();routineActions();renderDataProtection();patchBackupActions();syncNavigation();
+ }
+ const oldGo=go;go=function(tab){oldGo(tab);syncNavigation();};
  const oldRender=render;
  render=function(){oldRender();renderPersonalisation();};
  renderPersonalisation();
