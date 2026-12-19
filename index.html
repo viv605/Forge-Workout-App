@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#090c0a">
+  <meta name="description" content="FORGE — build your progress. Personal workout tracking.">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <title>FORGE</title>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div><div class="brand">FORGE<span>.</span></div><div class="tagline">BUILD YOUR PROGRESS</div></div>
+      <button class="avatar" id="profileBtn" aria-label="Profile">V</button>
+    </header>
+
+    <main>
+      <section class="page active" id="homePage">
+        <div class="eyebrow" id="todayLabel">TODAY</div>
+        <h1>Ready to<br><span>get stronger?</span></h1>
+        <div class="hero-card">
+          <div class="hero-top"><span class="pill">TODAY'S SESSION</span><span class="live-dot"></span></div>
+          <h2 id="todayWorkoutName">Your next workout</h2>
+          <p id="todayWorkoutMeta">Build a routine and it will appear here.</p>
+          <button class="primary full" id="homeStartBtn">＋ START WORKOUT</button>
+        </div>
+        <div class="section-heading"><h2>This week</h2><span id="weekCount">0 sessions</span></div>
+        <div class="week-strip" id="weekStrip"></div>
+        <div class="section-heading"><h2>Recent activity</h2><button class="text-btn" data-go="progress">VIEW ALL</button></div>
+        <div id="recentHome" class="stack"><div class="empty">Your completed workouts will show here.</div></div>
+      </section>
+
+      <section class="page" id="workoutPage">
+        <div class="eyebrow">TRAINING</div><h1>Your <span>workouts</span></h1>
+        <div class="action-row">
+          <button class="primary" id="newRoutineBtn">＋ NEW ROUTINE</button>
+          <button class="secondary" id="quickStartBtn">QUICK START</button>
+        </div>
+        <div class="section-heading"><h2>Saved routines</h2><span id="routineCount">0 routines</span></div>
+        <div id="routineList" class="stack"></div>
+        <div class="section-heading"><h2>Exercise library</h2><span>OFFLINE</span></div>
+        <input id="exerciseSearch" class="search" placeholder="Search exercises…" autocomplete="off">
+        <div id="exerciseList" class="exercise-grid"></div>
+      </section>
+
+      <section class="page" id="plannerPage">
+        <div class="eyebrow">YOUR SCHEDULE</div><h1>Training <span>planner</span></h1>
+        <div class="panel"><div class="section-heading"><h2>This week</h2><span id="plannerMonth"></span></div><div class="week-strip planner-week" id="plannerWeek"></div></div>
+        <div class="section-heading"><h2>Scheduled routines</h2><button class="text-btn" id="scheduleBtn">＋ ADD</button></div>
+        <div id="scheduleList" class="stack"></div>
+      </section>
+
+      <section class="page" id="progressPage">
+        <div class="eyebrow">YOUR DATA</div><h1>Track your <span>progress</span></h1>
+        <div class="stats-grid">
+          <div class="stat-card"><div class="stat-label">WORKOUTS</div><strong id="totalWorkouts">0</strong><small>completed</small></div>
+          <div class="stat-card"><div class="stat-label">TOTAL SETS</div><strong id="totalSets">0</strong><small>logged</small></div>
+          <div class="stat-card"><div class="stat-label">THIS WEEK</div><strong id="thisWeek">0</strong><small>sessions</small></div>
+          <div class="stat-card"><div class="stat-label">ACHIEVEMENTS</div><strong id="achievementCount">0</strong><small>unlocked</small></div>
+        </div>
+        <div class="section-heading"><h2>Achievements</h2><span>KEEP BUILDING</span></div>
+        <div id="achievementList" class="stack"></div>
+        <div class="section-heading"><h2>Workout history</h2><span id="historyCount">0 RECORDS</span></div>
+        <div id="historyList" class="stack"></div>
+      </section>
+
+      <section class="page" id="profilePage">
+        <div class="eyebrow">PREFERENCES</div><h1>Your <span>profile</span></h1>
+        <div class="panel">
+          <label class="field-label" for="userName">DISPLAY NAME</label><input id="userName" class="search" maxlength="30" placeholder="Your name">
+          <label class="field-label" for="unitSelect">WEIGHT UNIT</label><select id="unitSelect" class="search"><option value="kg">Kilograms (kg)</option><option value="lb">Pounds (lb)</option></select>
+          <label class="toggle-row"><span><b>Auto rest timer</b><small>Start a rest countdown after completing a set</small></span><input type="checkbox" id="autoTimer"></label>
+          <label class="field-label" for="restDuration">DEFAULT REST (SECONDS)</label><input id="restDuration" class="search" type="number" min="15" max="600" value="90">
+          <button class="primary full" id="saveProfile">SAVE PREFERENCES</button>
+        </div>
+        <div class="section-heading"><h2>Your data</h2><span>ON THIS DEVICE</span></div>
+        <div class="panel">
+          <p class="muted">Your workout data is stored locally in this browser. Export a backup regularly so you can restore it if you change or reset your device.</p>
+          <button class="secondary full" id="exportBtn">↓ EXPORT BACKUP</button>
+          <label class="secondary full import-label">↑ IMPORT BACKUP<input type="file" id="importFile" accept=".json,application/json" hidden></label>
+          <button class="danger full" id="resetBtn">RESET ALL APP DATA</button>
+        </div>
+        <p class="tiny muted">FORGE v1.0 · PRIVATE BY DESIGN</p>
+      </section>
+    </main>
+
+    <nav class="tabbar">
+      <button class="tab active" data-tab="home"><span>⌂</span>Home</button>
+      <button class="tab" data-tab="workout"><span>✣</span>Workout</button>
+      <button class="tab" data-tab="planner"><span>▦</span>Planner</button>
+      <button class="tab" data-tab="progress"><span>⌁</span>Progress</button>
+      <button class="tab" data-tab="profile"><span>◉</span>Profile</button>
+    </nav>
+  </div>
+
+  <div class="modal-backdrop hidden" id="modalBackdrop">
+    <div class="modal" id="modalContent"></div>
+  </div>
+  <div class="toast" id="toast"></div>
+  <script src="app.js"></script>
+</body>
+</html>
