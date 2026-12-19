@@ -82,10 +82,18 @@
    if(actions){
     const copy=document.createElement("button");copy.type="button";copy.className="mini-btn";copy.textContent="COPY LAST SET";
     copy.onclick=()=>{
-     const current=session.exercises[i],last=current.sets[current.sets.length-1]||{};
-     const historical=current.sets.length===1&&!last.done&&!last.weight&&String(last.reps||"")===String(last.target||"")?previousSet(current.exerciseId):null;
-     const seed=historical||last;
-     current.sets.push({...seed,weight:seed.weight||"",reps:historical?historical.reps:(seed.reps||""),target:current.sets[0]?.target||seed.target||"",unit:last.unit||seed.unit||"reps",perSide:last.perSide??seed.perSide??false,done:false,type:"Working"});
+     const current=session.exercises[i];if(!current||!current.sets.length)return;
+     const lastIndex=current.sets.length-1,last=current.sets[lastIndex]||{};
+     const lastIsBlank=!String(last.weight||"").trim()&&!String(last.reps||"").trim()&&!last.done;
+     let source=null;
+     if(!lastIsBlank)source=last;
+     else if(lastIndex>0){
+      for(let j=lastIndex-1;j>=0;j--){const candidate=current.sets[j];if(candidate&&(String(candidate.weight||"").trim()||String(candidate.reps||"").trim()||candidate.done)){source=candidate;break;}}
+     }
+     if(!source)source=previousSet(current.exerciseId);
+     if(!source){toast("No previous set to copy yet");return;}
+     const copied={...source,weight:source.weight||"",reps:source.reps||"",target:last.target||source.target||"",unit:last.unit||source.unit||"reps",perSide:last.perSide??source.perSide??false,note:last.note||source.note||"",done:false,type:"Working"};
+     if(lastIsBlank&&lastIndex>0)current.sets[lastIndex]=copied;else current.sets.push(copied);
      saveActive();renderSessionModal();
     };
     actions.appendChild(copy);
@@ -126,7 +134,7 @@
   const finish=$("#finishSession");
   if(finish&&!finish.dataset.forgeWrapped){
    const original=finish.onclick;finish.dataset.forgeWrapped="1";
-   finish.onclick=()=>{session.warmupDone=$("#forgeWarmup")?.checked||false;session.cooldownDone=$("#forgeCooldown")?.checked||false;session.feedback=$("#forgeSessionFeedback")?.value||"";session.notes=$("#forgeSessionNote")?.value||"";saveActive();if(activeCountdown){clearInterval(activeCountdown);activeCountdown=null;}if(original)original();};
+   finish.onclick=()=>{session.warmupDone=$("#forgeWarmup")?.checked||false;session.cooldownDone=$("#forgeCooldown")?.checked||false;session.feedback=$("#forgeSessionFeedback")?.value||"";session.notes=$("#forgeSessionNote")?.value||"";saveActive();if(activeCountdown){clearInterval(activeCountdown);activeCountdown=null;}if(original)return original();};
   }
  }
  const baseSessionModal=renderSessionModal;

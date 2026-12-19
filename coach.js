@@ -69,8 +69,13 @@
   renderSessionModal=function(){
     baseSessionModal();
     const finish=$("#finishSession");if(!finish)return;
-    finish.onclick=()=>{
+    finish.onclick=async()=>{
       const s=db.active;if(!s)return;
+      const hasCompletedSets=s.exercises.some(e=>e.sets.some(set=>set.done));
+      if(!hasCompletedSets){
+        if(typeof window.forgeConfirm!=="function"){toast("Confirmation dialog unavailable. Reopen FORGE before finishing this empty workout.");return;}
+        if(!await window.forgeConfirm("You have not marked any sets as complete. Do you still want to save this workout?",{title:"Finish without completed sets?",confirmLabel:"FINISH ANYWAY"}))return;
+      }
       const ended=Date.now(),completed=s.exercises.reduce((n,e)=>n+e.sets.filter(x=>x.done).length,0),duration=Math.max(0,Math.round((ended-s.started)/60000));
       const records=[];
       s.exercises.forEach(e=>{

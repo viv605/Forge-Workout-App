@@ -8,9 +8,45 @@ const seedExercises=[
 ["Goblet Squat","Legs","Dumbbell"],["Leg Press","Legs","Machine"],["Romanian Deadlift","Legs","Barbell"],["Calf Raise","Legs","Machine"],
 ["Plank","Core","Bodyweight"],["Hanging Knee Raise","Core","Bodyweight"]
 ].map((x,i)=>({id:"ex"+(i+1),name:x[0],muscle:x[1],equipment:x[2],instructions:`Perform ${x[0]} with controlled movement. Use a comfortable range of motion, maintain good technique and stop if you feel pain.`,custom:false}));
+const builtInExtras=[
+["coach-ex-1","Leg Extension","Legs","Machine"],["coach-ex-2","Leg Curl","Legs","Machine"],["coach-ex-3","Leg Raises","Core","Bodyweight"],
+["coach-ex-4","Push-Up Plus","Shoulders","Bodyweight"],["coach-ex-5","Y-T-W","Shoulders","Bodyweight"],["coach-ex-6","Dead Bug","Core","Bodyweight"],
+["coach-ex-7","Bird Dog","Core","Bodyweight"],["coach-ex-8","Preacher Curl","Biceps","Machine"],["coach-ex-9","Wrist Curl","Forearms","Dumbbell"],
+["coach-ex-10","Sit-Up","Core","Bodyweight"],["coach-ex-11","Vertical Jump","Legs","Bodyweight"],["coach-ex-12","Lateral Hop","Legs","Bodyweight"],
+["coach-ex-13","Bear Crawl","Core","Bodyweight"],["coach-ex-14","Side Plank","Core","Bodyweight"],["coach-ex-15","Split Squat","Legs","Bodyweight"],
+["coach-ex-16","Single-Leg Romanian Deadlift","Legs","Dumbbell"],["coach-ex-17","Elbow Plank","Core","Bodyweight"],
+["adaptive-ex-1","Dumbbell Bench Press","Chest","Dumbbell"],["adaptive-ex-2","Glute Bridge","Glutes","Bodyweight"],
+["adaptive-ex-3","Squat","Legs","Bodyweight"],["adaptive-ex-4","Reverse Lunge","Legs","Bodyweight"],["adaptive-ex-5","Incline Push-Up","Chest","Bodyweight"]
+];
+function defaultExercises(){
+ const list=seedExercises.map(ex=>({...ex}));
+ builtInExtras.forEach(([exerciseId,name,muscle,equipment])=>{
+  if(!list.some(ex=>ex.name.toLowerCase()===name.toLowerCase()))list.push({id:exerciseId,name,muscle,equipment,instructions:"Use controlled technique and follow your coach's guidance. Stop if you feel pain.",custom:false});
+ });
+ return list;
+}
+function fresh(){return {profile:{name:"",unit:"kg",autoTimer:true,restDuration:90,unavailableEquipment:[],lastExportedAt:null},exercises:defaultExercises(),routines:[],sessions:[],schedule:[],achievements:[],favourites:[],coachProgram:{active:false,startDate:null,cycle:0,history:[],reviewHistory:[],plan:null},active:null}}
+function normalizeDatabase(data){
+ const base=fresh(),incoming=data&&typeof data==="object"?data:{},library=base.exercises.map(ex=>({...ex}));
+ (Array.isArray(incoming.exercises)?incoming.exercises:[]).forEach(ex=>{
+  if(!ex||!ex.id||!ex.name)return;
+  const index=library.findIndex(item=>item.id===ex.id||item.name.toLowerCase()===String(ex.name).toLowerCase());
+  if(index>=0)library[index]={...library[index],...ex};else library.push(ex);
+ });
+ const incomingProgram=incoming.coachProgram&&typeof incoming.coachProgram==="object"?incoming.coachProgram:{};
+ return {...base,...incoming,
+  profile:{...base.profile,...(incoming.profile||{})},
+  exercises:library,
+  routines:Array.isArray(incoming.routines)?incoming.routines:[],
+  sessions:Array.isArray(incoming.sessions)?incoming.sessions:[],
+  schedule:Array.isArray(incoming.schedule)?incoming.schedule:[],
+  achievements:Array.isArray(incoming.achievements)?incoming.achievements:[],
+  favourites:Array.isArray(incoming.favourites)?incoming.favourites:[],
+  coachProgram:{...base.coachProgram,...incomingProgram,history:Array.isArray(incomingProgram.history)?incomingProgram.history:[],reviewHistory:Array.isArray(incomingProgram.reviewHistory)?incomingProgram.reviewHistory:[]}
+ };
+}
+function load(){try{const stored=JSON.parse(localStorage.getItem(KEY));return stored?normalizeDatabase(stored):fresh()}catch{return fresh()}}
 let db=load();
-function fresh(){return {profile:{name:"",unit:"kg",autoTimer:true,restDuration:90},exercises:seedExercises,routines:[],sessions:[],schedule:[],achievements:[],active:null}}
-function load(){try{let d=JSON.parse(localStorage.getItem(KEY));return d?{...fresh(),...d,profile:{...fresh().profile,...d.profile}}:fresh()}catch{return fresh()}}
 function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
 function id(){return crypto.randomUUID?crypto.randomUUID():"id"+Date.now()+Math.random()}
 function dateKey(d=new Date()){let x=new Date(d.getFullYear(),d.getMonth(),d.getDate());return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`}
@@ -63,7 +99,7 @@ function sessionCard(s){let sets=s.exercises.reduce((n,e)=>n+e.sets.filter(x=>x.
 function renderExercises(){let q=($("#exerciseSearch")?.value||"").toLowerCase();let list=db.exercises.filter(e=>(e.name+" "+e.muscle+" "+e.equipment).toLowerCase().includes(q));$("#exerciseList").innerHTML=list.map(e=>`<div class="exercise-card" data-ex="${e.id}"><b>${esc(e.name)}</b><small>${e.muscle} · ${e.equipment}</small></div>`).join("");$$("[data-ex]").forEach(el=>el.onclick=()=>exerciseInfo(el.dataset.ex))}
 $("#exerciseSearch").oninput=renderExercises;
 function modal(html){$("#modalContent").innerHTML=html;$("#modalBackdrop").classList.remove("hidden")}
-function closeModal(){$("#modalBackdrop").classList.add("hidden");$("#modalContent").innerHTML=""}
+function closeModal(){if(timerInterval){clearInterval(timerInterval);timerInterval=null;}$("#modalBackdrop").classList.add("hidden");$("#modalContent").innerHTML=""}
 $("#modalBackdrop").addEventListener("click",e=>{if(e.target.id==="modalBackdrop")closeModal()});
 function routineModal(rid){let r=db.routines.find(x=>x.id===rid),chosen=r?[...r.exercises]:[];modal(`<h2>${r?"Edit routine":"New routine"}</h2><label>ROUTINE NAME</label><input id="routineName" maxlength="50" value="${esc(r?.name||"")} " placeholder="e.g. Upper body"><label>ADD EXERCISES</label><input id="routineSearch" placeholder="Search exercise library"><div id="routineChoices" class="stack"></div><div class="section-heading"><h2>Selected (${chosen.length})</h2></div><div id="chosenExercises" class="stack"></div><button class="primary full" id="saveRoutine">SAVE ROUTINE</button><button class="secondary full" id="cancelModal">CANCEL</button>`);
  const update=()=>{$("#routineChoices").innerHTML=db.exercises.filter(e=>e.name.toLowerCase().includes($("#routineSearch").value.toLowerCase())&&!chosen.includes(e.id)).slice(0,8).map(e=>`<div class="item-card"><div><h3>${esc(e.name)}</h3><p>${e.muscle}</p></div><button class="mini-btn" data-addex="${e.id}">ADD</button></div>`).join("");$$("[data-addex]").forEach(b=>b.onclick=()=>{chosen.push(b.dataset.addex);update()});$("#chosenExercises").innerHTML=chosen.map((x,i)=>{let e=db.exercises.find(z=>z.id===x);return `<div class="item-card"><div><h3>${esc(e?.name||"Exercise")}</h3></div><button class="mini-btn" data-rmex="${i}">REMOVE</button></div>`}).join("")||'<div class="empty">Add exercises to your routine.</div>';$$("[data-rmex]").forEach(b=>b.onclick=()=>{chosen.splice(+b.dataset.rmex,1);update()})};$("#routineSearch").oninput=update;update();
@@ -125,14 +161,29 @@ function renderSessionModal(){let s=db.active;if(!s)return;modal(`<div class="ey
 function persistActive(){localStorage.setItem(KEY,JSON.stringify(db))}
 function previousFor(exid){let old=[...db.sessions].reverse().flatMap(s=>s.exercises).find(e=>e.exerciseId===exid);if(!old)return"No previous record";let done=old.sets.filter(x=>x.done);return done.length?done.map(x=>`${x.weight||0}${db.profile.unit} × ${x.reps||0}`).join(", "):"No completed sets"}
 let timerInterval=null;
-function startRestTimer(){let end=Date.now()+db.profile.restDuration*1000;modal(`<div class="eyebrow">REST TIMER</div><h2>Recover. Then go again.</h2><div id="timerDisplay" style="font-size:64px;text-align:center;color:var(--green);font-weight:900;padding:25px 0">--:--</div><div class="row"><button class="secondary" id="add15">+15 SEC</button><button class="secondary" id="add30">+30 SEC</button></div><button class="primary full" id="skipTimer">SKIP REST</button>`);let update=()=>{let rem=Math.max(0,Math.ceil((end-Date.now())/1000));$("#timerDisplay").textContent=`${String(Math.floor(rem/60)).padStart(2,"0")}:${String(rem%60).padStart(2,"0")}`;if(!rem){clearInterval(timerInterval);if(navigator.vibrate)navigator.vibrate([150,80,150]);toast("Rest complete");closeModal()}};update();clearInterval(timerInterval);timerInterval=setInterval(update,250);$("#add15").onclick=()=>{end+=15000;update()};$("#add30").onclick=()=>{end+=30000;update()};$("#skipTimer").onclick=()=>{clearInterval(timerInterval);closeModal()}}
+function startRestTimer(){
+ if(timerInterval)clearInterval(timerInterval);
+ let end=Date.now()+db.profile.restDuration*1000;
+ modal(`<div class="eyebrow">REST TIMER</div><h2>Recover. Then go again.</h2><div id="timerDisplay" style="font-size:64px;text-align:center;color:var(--green);font-weight:900;padding:25px 0">--:--</div><div class="row"><button class="secondary" id="add15">+15 SEC</button><button class="secondary" id="add30">+30 SEC</button></div><button class="primary full" id="skipTimer">SKIP REST</button>`);
+ const finishRest=()=>{if(timerInterval){clearInterval(timerInterval);timerInterval=null;}closeModal();if(db.active)openSession();};
+ const update=()=>{
+  const rem=Math.max(0,Math.ceil((end-Date.now())/1000));
+  const display=$("#timerDisplay");if(display)display.textContent=`${String(Math.floor(rem/60)).padStart(2,"0")}:${String(rem%60).padStart(2,"0")}`;
+  if(!rem){if(navigator.vibrate)navigator.vibrate([150,80,150]);toast("Rest complete");finishRest();}
+ };
+ update();
+ if(end>Date.now())timerInterval=setInterval(update,250);
+ $("#add15").onclick=()=>{end+=15000;update()};
+ $("#add30").onclick=()=>{end+=30000;update()};
+ $("#skipTimer").onclick=finishRest;
+}
 function exerciseInfo(exid){let e=db.exercises.find(x=>x.id===exid);if(!e)return;modal(`<div class="eyebrow">${esc(e.muscle.toUpperCase())}</div><h2>${esc(e.name)}</h2><p class="muted">Equipment: ${esc(e.equipment)}</p><div class="panel"><b>HOW TO PERFORM</b><p class="muted">${esc(e.instructions)}</p></div><button class="primary full" id="addToQuick">ADD TO QUICK SESSION</button><button class="secondary full" id="closeInfo">CLOSE</button>`);$("#addToQuick").onclick=()=>{if(!db.active)db.active={id:id(),name:"Quick workout",started:Date.now(),exercises:[]};db.active.exercises.push({exerciseId:e.id,sets:[{weight:"",reps:"",done:false,type:"Working"}]});persistActive();closeModal();openSession()};$("#closeInfo").onclick=closeModal}
 const achievementDefs=[{id:"first",name:"First Forge",desc:"Complete your first workout.",icon:"⚡",test:()=>db.sessions.length>=1},{id:"five",name:"Building Momentum",desc:"Complete five workouts.",icon:"🔥",test:()=>db.sessions.length>=5},{id:"ten",name:"In The Groove",desc:"Complete ten workouts.",icon:"🏆",test:()=>db.sessions.length>=10},{id:"twentyfive",name:"Forged",desc:"Complete twenty-five workouts.",icon:"💎",test:()=>db.sessions.length>=25},{id:"pr",name:"Personal Best",desc:"Record a completed set.",icon:"🎯",test:()=>db.sessions.some(s=>s.exercises.some(e=>e.sets.some(x=>x.done)))}];
 function updateAchievements(){achievementDefs.forEach(a=>{if(a.test()&&!db.achievements.includes(a.id))db.achievements.push(a.id)})}
 $("#scheduleBtn").onclick=()=>{if(!db.routines.length)return toast("Create a routine first");modal(`<h2>Schedule workout</h2><label>ROUTINE</label><select id="scheduleRoutine">${db.routines.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join("")}</select><label>DATE</label><input type="date" id="scheduleDate" value="${dateKey()}"><button class="primary full" id="saveSchedule">ADD TO PLANNER</button>`);$("#saveSchedule").onclick=()=>{db.schedule.push({id:id(),routineId:$("#scheduleRoutine").value,date:$("#scheduleDate").value});save();closeModal();toast("Workout scheduled")}};
 $("#saveProfile").onclick=()=>{db.profile.name=$("#userName").value.trim();db.profile.unit=$("#unitSelect").value;db.profile.autoTimer=$("#autoTimer").checked;db.profile.restDuration=Math.min(600,Math.max(15,Number($("#restDuration").value)||90));save();toast("Preferences saved")};
 $("#exportBtn").onclick=()=>{let blob=new Blob([JSON.stringify({app:"FORGE",version:1,exportedAt:new Date().toISOString(),data:db},null,2)],{type:"application/json"});let a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`forge-backup-${dateKey()}.json`;a.click();URL.revokeObjectURL(a.href);toast("Backup exported")};
- $("#importFile").onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let obj=JSON.parse(await f.text());if(obj.app!=="FORGE"||!obj.data||!Array.isArray(obj.data.sessions)||!Array.isArray(obj.data.exercises))throw Error("Invalid backup");if(!await window.forgeConfirm("Restoring this backup will replace the workout data currently stored on this device.",{title:"Restore this backup?",confirmLabel:"RESTORE BACKUP",danger:true})){e.target.value="";return;}db={...fresh(),...obj.data};save();toast("Backup restored")}catch(err){await window.forgeAlert("Could not import this backup: "+err.message,{title:"Backup couldn't be restored"})}e.target.value=""};
+ $("#importFile").onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let obj=JSON.parse(await f.text());if(obj.app!=="FORGE"||!obj.data||!Array.isArray(obj.data.sessions)||!Array.isArray(obj.data.exercises))throw Error("Invalid backup");if(!await window.forgeConfirm("Restoring this backup will replace the workout data currently stored on this device.",{title:"Restore this backup?",confirmLabel:"RESTORE BACKUP",danger:true})){e.target.value="";return;}db=normalizeDatabase(obj.data);save();toast("Backup restored")}catch(err){await window.forgeAlert("Could not import this backup: "+err.message,{title:"Backup couldn't be restored"})}e.target.value=""};
  $("#resetBtn").onclick=async()=>{if(await window.forgeConfirm("This permanently deletes your workouts, routines, progress and programme data stored on this device. Export a backup first if you want to keep it.",{title:"Delete all FORGE data?",confirmLabel:"DELETE ALL DATA",danger:true})){db=fresh();save();toast("App data reset")}};
 $$("[data-session]").forEach(b=>b.onclick=()=>{let s=db.sessions.find(x=>x.id===b.dataset.session);modal(`<h2>${esc(s.name)}</h2><p class="muted">${s.date} · ${s.exercises.length} exercises</p>${s.exercises.map(e=>`<div class="panel"><b>${esc(db.exercises.find(x=>x.id===e.exerciseId)?.name||"Exercise")}</b><p class="muted">${e.sets.map(x=>`${x.weight||0}${db.profile.unit} × ${x.reps||0}${x.done?" ✓":""}`).join(" · ")}</p></div>`).join("")}<button class="secondary full" id="closeHistory">CLOSE</button>`);$("#closeHistory").onclick=closeModal});
 $("#profileBtn").textContent=(db.profile.name||"F").slice(0,1).toUpperCase();
