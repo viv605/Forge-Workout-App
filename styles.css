@@ -90,3 +90,18 @@ main{padding:22px 18px}.page{display:none}.page.active{display:block}.eyebrow{co
 .guide-panel ul{padding-left:18px;margin:9px 0 2px;color:var(--muted);font-size:11px;line-height:1.7}
 .guide-panel p.muted{font-size:11px;margin:8px 0 2px}
 .guide-session-btn{padding:6px 8px;white-space:nowrap}
+
+
+/* Advanced workout controls */
+.session-control-status{display:flex;flex-direction:column;gap:4px;padding:12px 13px;margin:12px 0;background:#172416;border:1px solid #3c552b;border-radius:12px}
+.session-control-status b{font-size:10px;letter-spacing:.12em;color:var(--green)}
+.session-control-status span{font-size:11px;color:var(--muted);line-height:1.45}
+.session-control-status.is-paused{background:#211d12;border-color:#66532a}
+.session-control-status.is-paused b{color:#ffd36a}
+.session-exercise-actions{display:flex;align-items:center;gap:5px;flex-wrap:wrap;justify-content:flex-end}
+.session-exercise-actions .mini-btn{padding:6px 8px}
+.session-exercise-actions button:disabled,.set-remove-btn:disabled{opacity:.35;cursor:not-allowed}
+.session-remove-btn{color:#ff8585;border-color:#633033}
+.set-row{grid-template-columns:30px minmax(0,1fr) minmax(0,1fr) 30px 34px}
+.set-remove-btn{border:1px solid #633033;background:#32191a;color:#ff8585;border-radius:8px;padding:7px 0;font-size:16px;line-height:1}
+@media(max-width:380px){.session-exercise-actions{gap:3px}.session-exercise-actions .mini-btn{font-size:8px;padding:6px}.set-row{grid-template-columns:24px minmax(0,1fr) minmax(0,1fr) 27px 30px;gap:4px}}
