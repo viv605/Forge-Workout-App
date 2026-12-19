@@ -45,7 +45,6 @@
    const k=button.dataset.calendarDate,date=parse(k),sessions=(db.sessions||[]).filter(s=>s.date===k),info=dayInfo(date);
    if(sessions.length){
     modal('<div class="eyebrow">WORKOUTS · '+k+'</div><h2>'+sessions.length+' completed workout'+(sessions.length===1?'':'s')+'</h2>'+sessions.map((s,index)=>'<button type="button" class="secondary full" data-calendar-session="'+safe(s.id)+'">'+safe(s.name||'Workout')+' · '+(s.exercises||[]).length+' exercises</button>').join('')+'<button type="button" class="secondary full" id="forgeCalendarClose">CLOSE</button>');
-    panel.querySelectorAll('[data-calendar-session]').forEach(()=>{});
     document.querySelectorAll('[data-calendar-session]').forEach(b=>b.onclick=()=>openSavedSession(b.dataset.calendarSession));
     const close=$('#forgeCalendarClose');if(close)close.onclick=closeModal;
    }else{
