@@ -346,3 +346,13 @@ main{padding:22px 18px}.page{display:none}.page.active{display:block}.eyebrow{co
 .workout-empty-state{display:grid;gap:6px;margin:12px 0}
 .workout-empty-state b{font-size:12px;color:var(--text)}
 .workout-empty-state span{font-size:10px;color:var(--muted)}
+
+/* Quick Start exercise picker */
+.quick-picker-count{margin:2px 0 10px;color:var(--muted);font-size:9px;letter-spacing:.12em;font-weight:800}
+.quick-picker-results{max-height:52vh;overflow:auto;padding-bottom:4px}
+.quick-picker-result{align-items:center;gap:12px}
+.quick-picker-exercise{min-width:0;flex:1}
+.quick-picker-exercise h3{overflow-wrap:anywhere}
+.quick-picker-exercise p{line-height:1.4}
+.quick-picker-result button:disabled{opacity:.55;cursor:default;color:var(--muted);border-color:var(--line)}
+@media(max-width:380px){.quick-picker-result{padding:11px}.quick-picker-exercise h3{font-size:12px}}
