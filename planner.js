@@ -10,7 +10,7 @@
  const safe=s=>String(s??'').replace(/[&<>\"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;'}[c]));
  function coachDay(date){const p=db.coachProgram;if(!p?.active||!p.startDate)return null;const diff=Math.floor((parse(key(date))-parse(p.startDate))/86400000);if(diff<0)return null;const plan=p.plan||null;return plan?.length?plan[diff%plan.length]:null;}
  function scheduled(date){return (db.schedule||[]).filter(x=>x.date===key(date)).map(x=>db.routines.find(r=>r.id===x.routineId)?.name||'Scheduled routine');}
- function dayInfo(date){const routines=scheduled(date),coach=coachDay(date);if(routines.length)return {name:routines.join(', '),kind:'SCHEDULED',rest:false};if(coach)return {name:coach.name||'Training',kind:coach.type==='REST'?'RECOVERY':'COACH PLAN',rest:coach.type==='REST'};return {name:'No session planned',kind:'OPEN',rest:false};}
+ function dayInfo(date){const routines=scheduled(date),coach=coachDay(date);if(coach?.type==='REST')return {name:routines.length?'Recovery day · routine also scheduled':'Rest / recovery',kind:'RECOVERY',rest:true};if(routines.length)return {name:routines.join(', '),kind:'SCHEDULED',rest:false};if(coach)return {name:coach.name||'Training',kind:'COACH PLAN',rest:false};return {name:'No session planned',kind:'OPEN',rest:false};}
  function renderPlanner(){
   const page=$('#plannerPage');if(!page)return;let panel=$('#smartPlanner');
   if(!panel){panel=document.createElement('section');panel.id='smartPlanner';panel.className='smart-planner panel';const anchor=$('#coachProgramPanel')||$('#scheduleList');anchor.insertAdjacentElement('afterend',panel);}
