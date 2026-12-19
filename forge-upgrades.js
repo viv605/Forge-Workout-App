@@ -1,4 +1,4 @@
-// FORGE Build 25 — coaching workflow and analysis upgrades
+// FORGE Build 26 — workout history management
 (function(){
  const $=selector=>document.querySelector(selector);
  const $$=selector=>[...document.querySelectorAll(selector)];
@@ -56,6 +56,30 @@
    '<div class="forge-history-summary"><div><b>'+exercises.length+'</b><small>EXERCISES</small></div><div><b>'+completed+'</b><small>COMPLETED SETS</small></div><div><b>'+working+'</b><small>WORKING SETS</small></div></div>'+
    feedback+checks+sessionNotes+exerciseHTML+'<button type="button" class="secondary full" id="closeHistory">CLOSE</button>');
   const close=$("#closeHistory");if(close)close.onclick=closeModal;
+  const deleteButton=document.createElement("button");
+  deleteButton.type="button";deleteButton.className="danger full";deleteButton.id="deleteSavedWorkout";
+  deleteButton.textContent="DELETE THIS WORKOUT";
+  if(close)close.insertAdjacentElement("beforebegin",deleteButton);
+  deleteButton.onclick=async()=>{
+   const current=allSessions().find(item=>item.id===sessionId);
+   if(!current){toast("Workout not found");closeModal();return;}
+   if(!await window.forgeConfirm("This permanently removes this saved workout from history and progress reports on this device. FORGE will create a safety snapshot first. This cannot be undone from the history screen.",{title:"Delete this workout?",confirmLabel:"DELETE WORKOUT",danger:true}))return;
+   if(!createSnapshot("before-delete-workout",db)){
+    window.forgeAlert("FORGE could not create a safety snapshot. Your workout has not been deleted. Check device storage and try again.",{title:"Deletion cancelled"});
+    return;
+   }
+   const next=JSON.parse(JSON.stringify(db));
+   const index=next.sessions.findIndex(item=>item.id===sessionId);
+   if(index<0){toast("Workout not found");return;}
+   next.sessions.splice(index,1);
+   try{
+    setDataSafely(next);
+    closeModal();
+    toast("Workout deleted. A safety snapshot was saved in Profile.");
+   }catch(error){
+    window.forgeAlert(error.message||"The workout could not be deleted. Your original data has been preserved.",{title:"Deletion failed"});
+   }
+  };
  };
 
  // 2) Permanent exercise notes are separate from one-session exercise notes.
