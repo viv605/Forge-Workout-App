@@ -162,3 +162,25 @@ main{padding:22px 18px}.page{display:none}.page.active{display:block}.eyebrow{co
 .smart-day.is-rest>span{color:#aeb8ae}
 .smart-note{font-size:9px;line-height:1.5;margin:12px 0 0}
 @media(min-width:520px){.smart-days{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+
+/* Achievement milestones — upgrade 9 */
+.milestone-panel{margin:18px 0 24px}
+.milestone-summary{display:flex;align-items:center;gap:12px;padding:13px;background:#101910;border:1px solid #3c552b;border-radius:12px;margin-bottom:14px}
+.milestone-summary>b{font-size:27px;color:var(--green)}
+.milestone-summary>span{font-size:10px;line-height:1.45;color:var(--muted)}
+.milestone-group{margin:16px 0}
+.milestone-group>h3{font-size:11px;letter-spacing:.08em;color:var(--green);margin:0 0 9px}
+.milestone-card{display:flex;align-items:flex-start;gap:11px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0}
+.milestone-card.is-unlocked{border-color:#49652c;background:linear-gradient(120deg,#172416,var(--panel))}
+.milestone-icon{display:grid;place-items:center;flex:0 0 34px;height:34px;border-radius:10px;background:#1b241b;font-size:17px}
+.milestone-main{flex:1;min-width:0}
+.milestone-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.milestone-top>b{font-size:11px}
+.milestone-top>span{font-size:7px;letter-spacing:.08em;color:var(--muted);white-space:nowrap}
+.milestone-card.is-unlocked .milestone-top>span{color:var(--green)}
+.milestone-main p{font-size:9px;color:var(--muted);margin:5px 0 8px;line-height:1.4}
+.milestone-track{height:6px;background:#080d09;border-radius:8px;overflow:hidden}
+.milestone-track i{display:block;height:100%;background:linear-gradient(90deg,#8bdc19,var(--green));border-radius:8px}
+.milestone-main>small{display:block;text-align:right;font-size:8px;color:var(--muted);margin-top:5px}
+.milestone-footnote{font-size:9px;line-height:1.5;margin-top:12px}
