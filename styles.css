@@ -484,3 +484,13 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
  .modal{max-height:82dvh}
  .modal-backdrop{align-items:center}
 }
+
+/* Keep compact mobile actions comfortably tappable */
+.exercise-favourite{min-width:38px;min-height:38px}
+.exercise-edit{min-height:34px}
+.set-remove-btn{min-width:32px;min-height:36px}
+.set-kind-btn{min-height:32px}
+@media(max-width:360px){
+ main{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+ .set-row{grid-template-columns:23px minmax(0,1fr) minmax(0,1fr) 24px 32px 49px}
+}
