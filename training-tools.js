@@ -5,16 +5,24 @@
  const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
  const unavailable=()=>db.profile.unavailableEquipment||[];
  const alternatives={
-  "Leg Press":["Goblet Squat","Split Squat"],
+  "Barbell Bench Press":["Dumbbell Bench Press","Push-Up"],
+  "Incline Dumbbell Press":["Dumbbell Bench Press","Incline Push-Up"],
+  "Dumbbell Bench Press":["Push-Up","Incline Push-Up"],
+  "Cable Fly":["Push-Up","Dumbbell Bench Press"],
+  "Leg Press":["Goblet Squat","Split Squat","Squat"],
   "Leg Extension":["Split Squat","Squat"],
   "Leg Curl":["Single-Leg Romanian Deadlift","Glute Bridge"],
-  "Lat Pulldown":["Pull-Up","One-Arm Dumbbell Row"],
+  "Romanian Deadlift":["Single-Leg Romanian Deadlift","Glute Bridge"],
+  "Lat Pulldown":["Pull-Up"],
   "Seated Cable Row":["One-Arm Dumbbell Row"],
+  "One-Arm Dumbbell Row":["Seated Cable Row","Pull-Up"],
   "Barbell Curl":["Hammer Curl"],
   "Preacher Curl":["Hammer Curl","Barbell Curl"],
-  "Romanian Deadlift":["Single-Leg Romanian Deadlift","Glute Bridge"],
   "Dumbbell Shoulder Press":["Push-Up"],
-  "Cable Fly":["Push-Up"]
+  "Lateral Raise":["Y-T-W"],
+  "Triceps Pushdown":["Overhead Triceps Extension"],
+  "Calf Raise":["Bodyweight Calf Raise"],
+  "Pull-Up":["Lat Pulldown"]
  };
  function alternativesFor(exercise){
   const names=alternatives[exercise?.name]||[];
@@ -124,7 +132,7 @@
     if(options.length)substitute.querySelector("button").onclick=async()=>{
      const choice=options.find(a=>a.id===substitute.querySelector("select").value);if(!choice)return;
      if(!await window.forgeConfirm("Temporarily replace "+ex.name+" with "+choice.name+" for this session? Existing set entries for this exercise will be cleared. Your saved coach programme will not change.",{title:"Replace exercise for this session?",confirmLabel:"REPLACE EXERCISE",danger:true}))return;
-     entry.exerciseId=choice.id;entry.sets=entry.sets.map(()=>({weight:"",reps:"",target:"",done:false,type:"Working",unit:"reps",perSide:false}));
+     entry.substitutedFrom=ex.id;entry.substitutionScope="session";entry.exerciseId=choice.id;entry.sets=entry.sets.map(()=>({weight:"",reps:"",target:"",done:false,type:"Working",unit:"reps",perSide:false}));
      saveActive();renderSessionModal();toast("Temporary substitution applied");
     };
     card.appendChild(substitute);
