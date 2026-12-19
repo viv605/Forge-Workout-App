@@ -26,7 +26,7 @@
   db.coachProgram=db.coachProgram||{active:false,startDate:null,cycle:0,history:[]};
   const localKey=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());return x.getFullYear()+"-"+String(x.getMonth()+1).padStart(2,"0")+"-"+String(x.getDate()).padStart(2,"0")};
   function elapsedDays(){if(!db.coachProgram.active||!db.coachProgram.startDate)return -1;return Math.floor((new Date(localKey(new Date())+"T12:00:00")-new Date(db.coachProgram.startDate+"T12:00:00"))/86400000)}
-  function currentDay(){const n=elapsedDays();return n>=0&&n<14?coachDays[n%7]:null}
+  function currentDay(){const n=elapsedDays();const plan=db.coachProgram.plan||coachDays;return n>=0&&n<14?plan[n%7]:null}
   function renderPanel(){
     let planner=$("#plannerPage");if(!planner)return;
     let panel=$("#coachProgramPanel");
@@ -35,27 +35,29 @@
       const anchor=planner.querySelector("#scheduleList");planner.insertBefore(panel,anchor);
     }
     const p=db.coachProgram,n=elapsedDays(),due=p.active&&n>=14;
-    let status=!p.active?"NOT STARTED":due?"REVIEW DUE":"WEEK "+(Math.floor(n/7)+1)+" · DAY "+(n%7+1);
-    let description=!p.active?"Your coach's five-session schedule with two rest days. Activate it when you are ready to begin the 14-day block.":due?"Your two-week block is complete. Review it before starting another block.":"Your coach's schedule is active from "+p.startDate+".";
-    panel.innerHTML='<div class="section-heading"><h2>Coach programme</h2><span>'+status+'</span></div><p class="muted">'+description+'</p><div class="coach-week-preview">'+coachDays.map((d,i)=>'<div class="coach-day-chip '+(d.type==="REST"?"rest":"")+'"><b>'+dayNames[i]+'</b><span>'+d.name+'</span></div>').join("")+'</div>'+
-      (!p.active?'<button class="primary full" id="activateCoachPlan">ACTIVATE 2-WEEK PROGRAMME</button>':due?'<button class="primary full" id="repeatCoachPlan">REPEAT THIS PROGRAMME</button><button class="secondary full" id="laterCoachPlan">DECIDE LATER</button>':'<p class="tiny muted">Programme cycle '+p.cycle+' · 14-day block</p>');
+    const activePlan=p.plan||coachDays;let status=!p.active?"NOT STARTED":due?"REVIEW DUE":"WEEK "+(Math.floor(n/7)+1)+" · DAY "+(n%7+1);
+    let description=!p.active?"Your coach's five-session schedule with two rest days. Activate it when you are ready to begin the 14-day block.":due?"Your two-week block is complete. Repeat it or build a new programme for the next block.":(p.programName||"Your coach's schedule")+" is active from "+p.startDate;
+    panel.innerHTML='<div class="section-heading"><h2>Coach programme</h2><span>'+status+'</span></div><p class="muted">'+description+'</p><div class="coach-week-preview">'+activePlan.map((d,i)=>'<div class="coach-day-chip '+(d.type==="REST"?"rest":"")+'"><b>'+dayNames[i]+'</b><span>'+d.name+'</span></div>').join("")+'</div>'+
+      (!p.active?'<button class="primary full" id="activateCoachPlan">ACTIVATE 2-WEEK PROGRAMME</button>':due?'<button class="primary full" id="buildNewProgramme">BUILD A NEW PROGRAMME</button><button class="secondary full" id="repeatCoachPlan">REPEAT THIS PROGRAMME</button><button class="secondary full" id="laterCoachPlan">DECIDE LATER</button>':'<p class="tiny muted">Programme cycle '+p.cycle+' · 14-day block</p>')+
+      (p.history&&p.history.length?'<div class="adaptive-history"><b>PREVIOUS BLOCKS</b>'+p.history.slice().reverse().map(h=>'<p class="muted">Cycle '+h.cycle+' · '+(h.programName||"Coach programme")+' · '+h.startDate+'</p>').join("")+'</div>':'');
     const activate=()=>{if(!confirm("Start your coach's exact seven-day schedule for 14 days?"))return;db.coachProgram.active=true;db.coachProgram.startDate=localKey(new Date());db.coachProgram.cycle=(db.coachProgram.cycle||0)+1;save();};
     const repeat=()=>{db.coachProgram.history.push({startDate:db.coachProgram.startDate,cycle:db.coachProgram.cycle});activateWithoutConfirm();};
     const activateWithoutConfirm=()=>{db.coachProgram.startDate=localKey(new Date());db.coachProgram.cycle=(db.coachProgram.cycle||0)+1;db.coachProgram.active=true;save();};
     if($("#activateCoachPlan"))$("#activateCoachPlan").onclick=activate;
-    if($("#repeatCoachPlan"))$("#repeatCoachPlan").onclick=()=>{db.coachProgram.history.push({startDate:db.coachProgram.startDate,cycle:db.coachProgram.cycle});activateWithoutConfirm();};
+    if($("#repeatCoachPlan"))$("#repeatCoachPlan").onclick=()=>{db.coachProgram.history.push({startDate:db.coachProgram.startDate,endDate:localKey(new Date()),cycle:db.coachProgram.cycle,programName:db.coachProgram.programName||"Coach programme",plan:db.coachProgram.plan||null});activateWithoutConfirm();};
     if($("#laterCoachPlan"))$("#laterCoachPlan").onclick=()=>toast("Programme review postponed");
+    if($("#buildNewProgramme"))$("#buildNewProgramme").onclick=()=>window.openAdaptiveBuilder();
   }
   function startCoachDay(day){
     const exercises=day.items.map(item=>{
       const ex=db.exercises.find(e=>e.name.toLowerCase()===item[0].toLowerCase());
       return {exerciseId:ex.id,sets:Array.from({length:item[1]},(_,i)=>({weight:"",reps:String(item[2][i]??item[2][item[2].length-1]),done:false,type:"Working",note:item[3]||""}))};
     });
-    db.active={id:crypto.randomUUID?crypto.randomUUID():"coach-"+Date.now(),name:day.name+" · Coach programme",started:Date.now(),exercises};
+    db.active={id:crypto.randomUUID?crypto.randomUUID():"coach-"+Date.now(),name:day.name+" · "+(db.coachProgram.programName||"Coach programme"),started:Date.now(),exercises};
     save();openSession();
   }
   const baseRender=render;
-  render=function(){baseRender();renderPanel();const day=currentDay(),button=$("#homeStartBtn");if(button&&!db.active&&!db.schedule.some(s=>s.date===localKey(new Date()))&&day){button.textContent=day.type==="REST"?"TODAY IS A REST DAY":"▶ START "+day.name.toUpperCase();button.onclick=()=>day.type==="REST"?toast("Today is a planned rest day."):startCoachDay(day);}};
+  render=function(){baseRender();renderPanel();const day=currentDay(),button=$("#homeStartBtn");if(button&&!db.active&&!db.schedule.some(s=>s.date===localKey(new Date()))&&day){$("#todayWorkoutName").textContent=day.name;$("#todayWorkoutMeta").textContent=day.type==="REST"?"Planned recovery day":day.items.length+" exercises · "+(db.coachProgram.programName||"Coach programme");button.textContent=day.type==="REST"?"TODAY IS A REST DAY":"▶ START "+day.name.toUpperCase();button.onclick=()=>day.type==="REST"?toast("Today is a planned rest day."):startCoachDay(day);}};
   const basePrevious=previousFor;
   previousFor=function(exid){
     const text=basePrevious(exid);
