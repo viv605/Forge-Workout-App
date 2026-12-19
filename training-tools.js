@@ -170,9 +170,31 @@
   try{localStorage.setItem("forge-local-v1",JSON.stringify(db));}catch(e){}
   if(showToast)toast("Programme review saved");
  }
- function renderAll(){renderEquipmentSettings();renderReview();}
+ function renderSmartInsights(){
+  const home=$("#homePage"),chart=$("#activityChart");if(!home||!chart)return;
+  let panel=$("#forgeSmartInsights");
+  if(!panel){panel=document.createElement("section");panel.id="forgeSmartInsights";panel.className="forge-smart-insights";const anchor=chart.closest(".activity-panel");if(anchor)anchor.insertAdjacentElement("afterend",panel);}
+  const cutoff=new Date();cutoff.setDate(cutoff.getDate()-13);const cutoffKey=cutoff.getFullYear()+"-"+String(cutoff.getMonth()+1).padStart(2,"0")+"-"+String(cutoff.getDate()).padStart(2,"0");
+  const recent=(db.sessions||[]).filter(s=>s.date>=cutoffKey&&s.date<=today());
+  const difficult=recent.filter(s=>s.feedback==="Unusually difficult").length;
+  const notes=recent.filter(s=>String(s.notes||"").trim()).length;
+  let message=recent.length?recent.length+" saved sessions in the last 14 days. Keep recording how sessions feel so your programme review is based on useful patterns.":"No saved sessions in the last 14 days. Follow the planned schedule and keep its recovery days.";
+  if(difficult)message=difficult+" recent session"+(difficult===1?" was":"s were")+" marked unusually difficult. Consider discussing the pattern with your coach before changing your programme.";
+  const gear=unavailable();
+  panel.innerHTML='<div class="section-heading"><h2>FORGE insights</h2><span>LAST 14 DAYS</span></div><div class="panel"><b class="forge-insight-label">TRAINING PATTERN</b><p>'+esc(message)+'</p><div class="forge-insight-meta">'+(notes?notes+" session notes saved · ":"")+(gear.length?"Alternatives enabled for: "+gear.map(esc).join(", "):"No equipment restrictions saved")+'</div><small>These are simple observations from your own logs, not medical or recovery measurements. Your coach remains the guide for programme changes.</small></div>';
+ }
+ function renderAll(){renderEquipmentSettings();renderReview();renderSmartInsights();}
  const baseRender=render;render=function(){baseRender();renderAll();};
  renderAll();
+ const baseAdaptiveBuilder=window.openAdaptiveBuilder;
+ if(typeof baseAdaptiveBuilder==="function")window.openAdaptiveBuilder=function(){
+  baseAdaptiveBuilder();
+  const select=$("#adaptiveEquipment"),blocked=unavailable();
+  if(select){
+   if(blocked.includes("Dumbbell")&&blocked.includes("Machine")&&blocked.includes("Cable")&&blocked.includes("Barbell"))select.value="body";
+   else if(blocked.some(x=>["Machine","Cable","Barbell"].includes(x)))select.value="basic";
+  }
+ };
  const baseInfo=exerciseInfo;
  exerciseInfo=function(exid){
   baseInfo(exid);
