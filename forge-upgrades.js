@@ -56,6 +56,10 @@
    '<div class="forge-history-summary"><div><b>'+exercises.length+'</b><small>EXERCISES</small></div><div><b>'+completed+'</b><small>COMPLETED SETS</small></div><div><b>'+working+'</b><small>WORKING SETS</small></div></div>'+
    feedback+checks+sessionNotes+exerciseHTML+'<button type="button" class="secondary full" id="closeHistory">CLOSE</button>');
   const close=$("#closeHistory");if(close)close.onclick=closeModal;
+  const editButton=document.createElement("button");
+  editButton.type="button";editButton.className="secondary full";editButton.id="editSavedWorkout";editButton.textContent="EDIT THIS WORKOUT";
+  if(close)close.insertAdjacentElement("beforebegin",editButton);
+  editButton.onclick=()=>editSavedWorkout(sessionId);
   const deleteButton=document.createElement("button");
   deleteButton.type="button";deleteButton.className="danger full";deleteButton.id="deleteSavedWorkout";
   deleteButton.textContent="DELETE THIS WORKOUT";
@@ -81,6 +85,89 @@
    }
   };
  };
+
+
+ // Build 27 — edit an existing saved workout without changing the active session.
+ function editSavedWorkout(sessionId){
+  const original=allSessions().find(item=>item.id===sessionId);
+  if(!original){toast("Workout not found");return;}
+  const draft=JSON.parse(JSON.stringify(original));
+  const exerciseOptions=()=>allExercises().slice().sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(ex=>'<option value="'+escapeText(ex.id)+'">'+escapeText(ex.name)+'</option>').join("");
+  const draw=()=>{
+   const cards=(draft.exercises||[]).map((entry,index)=>{
+    const exercise=allExercises().find(item=>item.id===entry.exerciseId);
+    const sets=(entry.sets||[]).map((set,setIndex)=>
+     '<div class="forge-edit-set"><span class="forge-edit-set-number">SET '+(setIndex+1)+'</span>'+
+     '<input class="search" type="number" min="0" step="0.5" aria-label="Set '+(setIndex+1)+' weight" placeholder="Weight" value="'+escapeText(set.weight??"")+'" data-edit-set="'+index+'-'+setIndex+'-weight">'+
+     '<input class="search" type="number" min="0" step="1" aria-label="Set '+(setIndex+1)+' reps or seconds" placeholder="Reps / sec" value="'+escapeText(set.reps??"")+'" data-edit-set="'+index+'-'+setIndex+'-reps">'+
+     '<select class="search" aria-label="Set type" data-edit-set="'+index+'-'+setIndex+'-type"><option value="Working" '+(set.type!=="Warm-up"?"selected":"")+'>Working</option><option value="Warm-up" '+(set.type==="Warm-up"?"selected":"")+'>Warm-up</option></select>'+
+     '<label class="forge-edit-done"><input type="checkbox" data-edit-set="'+index+'-'+setIndex+'-done" '+(set.done?"checked":"")+'> Completed</label>'+
+     '<button type="button" class="mini-btn" data-edit-remove-set="'+index+'-'+setIndex+'">REMOVE SET</button></div>'
+    ).join("");
+    return '<section class="panel forge-edit-exercise"><div class="section-heading"><h3>'+escapeText(exercise?.name||"Exercise")+'</h3><button type="button" class="mini-btn" data-edit-remove-exercise="'+index+'">REMOVE EXERCISE</button></div>'+
+     '<label class="field-label">EXERCISE NOTES</label><textarea class="search" rows="2" data-edit-entry-note="'+index+'">'+escapeText(entry.exerciseNote||"")+'</textarea>'+
+     '<div class="forge-edit-set-list">'+(sets||'<p class="muted">No sets yet.</p>')+'</div>'+
+     '<button type="button" class="secondary full" data-edit-add-set="'+index+'">＋ ADD SET</button></section>';
+   }).join("");
+   modal('<div class="eyebrow">EDIT SAVED WORKOUT</div><h2>Workout details</h2>'+
+    '<label class="field-label" for="forgeEditName">WORKOUT NAME</label><input class="search" id="forgeEditName" maxlength="60" value="'+escapeText(draft.name||"Workout")+'">'+
+    '<label class="field-label" for="forgeEditDate">WORKOUT DATE</label><input class="search" id="forgeEditDate" type="date" value="'+escapeText(draft.date||"")+'">'+
+    '<label class="field-label" for="forgeEditFeedback">SESSION FEEDBACK</label><select class="search" id="forgeEditFeedback"><option value="">Not recorded</option>'+["Comfortable","Challenging","Unusually difficult","Mixed"].map(value=>'<option '+(draft.feedback===value?"selected":"")+'>'+value+'</option>').join("")+'</select>'+
+    '<label class="field-label" for="forgeEditNotes">WORKOUT NOTES</label><textarea class="search" id="forgeEditNotes" rows="3">'+escapeText(draft.notes||"")+'</textarea>'+
+    '<label class="forge-edit-done"><input type="checkbox" id="forgeEditWarmup" '+(draft.warmupDone?"checked":"")+'> Warm-up completed</label>'+
+    '<label class="forge-edit-done"><input type="checkbox" id="forgeEditCooldown" '+(draft.cooldownDone?"checked":"")+'> Cool-down completed</label>'+
+    '<div class="section-heading"><h2>Exercises and sets</h2><span>'+draft.exercises.length+' EXERCISES</span></div>'+cards+
+    '<label class="field-label" for="forgeEditAddExercise">ADD EXERCISE</label><select class="search" id="forgeEditAddExercise"><option value="">Choose an exercise</option>'+exerciseOptions()+'</select>'+
+    '<button type="button" class="secondary full" id="forgeEditAddExerciseBtn">＋ ADD EXERCISE</button>'+
+    '<button type="button" class="primary full" id="forgeSaveWorkoutEdits">SAVE CHANGES</button>'+
+    '<button type="button" class="secondary full" id="forgeCancelWorkoutEdits">CANCEL</button>');
+   const root=$("#modalContent");
+   root.querySelector("#forgeEditName").oninput=e=>draft.name=e.target.value;
+   root.querySelector("#forgeEditDate").onchange=e=>draft.date=e.target.value;
+   root.querySelector("#forgeEditFeedback").onchange=e=>draft.feedback=e.target.value;
+   root.querySelector("#forgeEditNotes").oninput=e=>draft.notes=e.target.value;
+   root.querySelector("#forgeEditWarmup").onchange=e=>draft.warmupDone=e.target.checked;
+   root.querySelector("#forgeEditCooldown").onchange=e=>draft.cooldownDone=e.target.checked;
+   root.querySelectorAll("[data-edit-entry-note]").forEach(input=>input.oninput=()=>{draft.exercises[Number(input.dataset.editEntryNote)].exerciseNote=input.value;});
+   root.querySelectorAll("[data-edit-set]").forEach(input=>input.addEventListener("change",()=>{
+    const [i,j,field]=input.dataset.editSet.split("-"),set=draft.exercises[Number(i)]?.sets?.[Number(j)];if(!set)return;
+    if(field==="done")set.done=input.checked;else if(field==="type")set.type=input.value;else set[field]=input.value;
+   }));
+   root.querySelectorAll("[data-edit-remove-exercise]").forEach(button=>button.onclick=()=>{
+    draft.exercises.splice(Number(button.dataset.editRemoveExercise),1);draw();
+   });
+   root.querySelectorAll("[data-edit-remove-set]").forEach(button=>button.onclick=()=>{
+    const [i,j]=button.dataset.editRemoveSet.split("-").map(Number);draft.exercises[i]?.sets.splice(j,1);draw();
+   });
+   root.querySelectorAll("[data-edit-add-set]").forEach(button=>button.onclick=()=>{
+    const entry=draft.exercises[Number(button.dataset.editAddSet)];if(entry){const sample=entry.sets[0]||{};entry.sets.push({weight:"",reps:"",target:sample.target||"",unit:sample.unit||"reps",perSide:!!sample.perSide,note:"",done:false,type:"Working"});}draw();
+   });
+   root.querySelector("#forgeEditAddExerciseBtn").onclick=()=>{
+    const id=root.querySelector("#forgeEditAddExercise").value,exercise=allExercises().find(item=>item.id===id);
+    if(!exercise)return toast("Choose an exercise first");
+    if(draft.exercises.some(entry=>entry.exerciseId===id))return toast("That exercise is already in this workout");
+    draft.exercises.push({exerciseId:id,sets:[{weight:"",reps:"",target:"",unit:"reps",perSide:false,note:"",done:false,type:"Working"}]});draw();
+   };
+   root.querySelector("#forgeCancelWorkoutEdits").onclick=()=>openSavedSession(sessionId);
+   root.querySelector("#forgeSaveWorkoutEdits").onclick=async()=>{
+    draft.name=String(draft.name||"").trim();draft.notes=String(draft.notes||"").trim();
+    if(!draft.name)return toast("Enter a workout name");
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(String(draft.date||"")))return toast("Choose a valid workout date");
+    if(!draft.exercises.length)return toast("Keep at least one exercise in the workout");
+    if(draft.exercises.some(entry=>!entry.exerciseId||!Array.isArray(entry.sets)))return toast("Check the exercise entries before saving");
+    if(!await window.forgeConfirm("Save these changes to the selected workout? Your existing workout record will be updated, and FORGE will create a safety snapshot first.",{title:"Save workout edits?",confirmLabel:"SAVE CHANGES"}))return;
+    if(!createSnapshot("before-edit-workout",db)){
+     window.forgeAlert("FORGE could not create a safety snapshot. Your changes have not been saved. Check device storage.",{title:"Edit cancelled"});return;
+    }
+    const next=JSON.parse(JSON.stringify(db)),position=next.sessions.findIndex(item=>item.id===sessionId);
+    if(position<0){toast("Workout not found");return;}
+    next.sessions[position]=draft;
+    try{setDataSafely(next);openSavedSession(sessionId);toast("Saved workout updated");}
+    catch(error){window.forgeAlert(error.message||"The workout could not be updated. Your original data has been preserved.",{title:"Save failed"});}
+   };
+  };
+  draw();
+ }
 
  // 2) Permanent exercise notes are separate from one-session exercise notes.
  function saveExerciseNote(exercise,value){
