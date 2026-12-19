@@ -27,6 +27,15 @@
           <p id="todayWorkoutMeta">Build a routine and it will appear here.</p>
           <button class="primary full" id="homeStartBtn">＋ START WORKOUT</button>
         </div>
+        <div class="dashboard-stats" aria-label="Workout summary">
+          <div class="dash-stat"><small>WORKOUTS</small><strong id="dashWorkouts">0</strong><span>all time</span></div>
+          <div class="dash-stat"><small>THIS WEEK</small><strong id="dashWeek">0</strong><span>sessions</span></div>
+          <div class="dash-stat"><small>COMPLETED SETS</small><strong id="dashSets">0</strong><span>all time</span></div>
+        </div>
+        <div class="activity-panel">
+          <div class="section-heading"><h2>Weekly activity</h2><span id="activitySummary">LAST 7 DAYS</span></div>
+          <div class="activity-chart" id="activityChart" role="img" aria-label="Workout activity over the last seven days"></div>
+        </div>
         <div class="section-heading"><h2>This week</h2><span id="weekCount">0 sessions</span></div>
         <div class="week-strip" id="weekStrip"></div>
         <div class="section-heading"><h2>Recent activity</h2><button class="text-btn" data-go="progress">VIEW ALL</button></div>
