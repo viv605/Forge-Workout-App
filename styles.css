@@ -138,3 +138,27 @@ main{padding:22px 18px}.page{display:none}.page.active{display:block}.eyebrow{co
 .record-row small{font-size:9px;color:var(--muted);margin-top:4px}
 .record-row strong{font-size:12px;color:var(--green);white-space:nowrap}
 @media(max-width:360px){.progress-metrics{gap:4px}.progress-metrics b{font-size:19px}.progress-metrics small{font-size:7px}}
+
+
+/* Smart weekly planner — upgrade 8 */
+.smart-planner{margin:16px 0 22px}
+.smart-planner>.section-heading{margin-top:0}
+.smart-focus{display:grid;gap:6px;background:#101910;border:1px solid #3c552b;border-radius:12px;padding:13px;margin:12px 0}
+.smart-focus small{font-size:9px;letter-spacing:.13em;color:var(--green);font-weight:800}
+.smart-focus b{font-size:13px;line-height:1.45}
+.smart-focus p{font-size:9px;color:var(--muted);margin:0;line-height:1.4}
+.smart-week-controls{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:16px 0 10px}
+.smart-week-controls>b{font-size:11px;text-align:center}
+.smart-week-controls button{min-width:38px;font-size:17px;padding:5px 10px}
+.smart-days{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.smart-day{min-width:0;display:flex;flex-direction:column;gap:7px;background:#0c120d;border:1px solid var(--line);border-radius:11px;padding:10px}
+.smart-day-top{display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:10px}
+.smart-day-top small{font-size:9px}
+.smart-day strong{font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.smart-day>span{font-size:8px;letter-spacing:.08em;color:var(--muted)}
+.smart-day.is-today{border-color:var(--green);box-shadow:inset 0 0 0 1px rgba(163,255,18,.12)}
+.smart-day.is-today .smart-day-top b,.smart-day.is-done>span{color:var(--green)}
+.smart-day.is-rest{background:#151815;border-color:#454b45}
+.smart-day.is-rest>span{color:#aeb8ae}
+.smart-note{font-size:9px;line-height:1.5;margin:12px 0 0}
+@media(min-width:520px){.smart-days{grid-template-columns:repeat(4,minmax(0,1fr))}}
