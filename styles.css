@@ -268,3 +268,12 @@ main{padding:22px 18px}.page{display:none}.page.active{display:block}.eyebrow{co
 .coach-report-preview{white-space:pre-wrap;background:#0b100c;border:1px solid var(--line);border-radius:9px;padding:10px;margin:10px 0;font:10px/1.5 ui-monospace,SFMono-Regular,Consolas,monospace;color:var(--muted)}
 .coach-report-panel .row button{min-width:0;font-size:9px;padding:11px 7px}
 @media(max-width:380px){.set-row{grid-template-columns:23px minmax(0,1fr) minmax(0,1fr) 24px 26px 49px;gap:3px}.set-kind-btn{font-size:6px!important;padding:5px 1px!important}.session-check-grid{grid-template-columns:1fr}.coach-report-panel .row{gap:6px}}
+
+
+.forge-smart-insights{margin:14px 0 20px}
+.forge-smart-insights>.section-heading{margin-top:0}
+.forge-smart-insights .panel{margin:0;background:#101910;border-color:#344a2b}
+.forge-insight-label{font-size:8px;letter-spacing:.13em;color:var(--green)}
+.forge-smart-insights p{font-size:10px;line-height:1.5;margin:8px 0}
+.forge-insight-meta{font-size:8px;line-height:1.5;color:var(--green);margin:8px 0}
+.forge-smart-insights small{display:block;font-size:8px;line-height:1.45;color:var(--muted)}
