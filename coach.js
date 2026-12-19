@@ -42,9 +42,9 @@
       (p.history&&p.history.length?'<div class="adaptive-history"><b>PREVIOUS BLOCKS</b>'+p.history.slice().reverse().map(h=>'<p class="muted">Cycle '+h.cycle+' · '+(h.programName||"Coach programme")+' · '+h.startDate+'</p>').join("")+'</div>':'');
     const activate=()=>{if(!confirm("Start your coach's exact seven-day schedule for 14 days?"))return;db.coachProgram.active=true;db.coachProgram.startDate=localKey(new Date());db.coachProgram.cycle=(db.coachProgram.cycle||0)+1;save();};
     const repeat=()=>{db.coachProgram.history.push({startDate:db.coachProgram.startDate,cycle:db.coachProgram.cycle});activateWithoutConfirm();};
-    const activateWithoutConfirm=()=>{db.coachProgram.startDate=localKey(new Date());db.coachProgram.cycle=(db.coachProgram.cycle||0)+1;db.coachProgram.active=true;save();};
+    const activateWithoutConfirm=()=>{db.coachProgram.startDate=localKey(new Date());db.coachProgram.cycle=(db.coachProgram.cycle||0)+1;db.coachProgram.active=true;delete db.coachProgram.reviewSnoozedUntil;save();};
     if($("#activateCoachPlan"))$("#activateCoachPlan").onclick=activate;
-    if($("#repeatCoachPlan"))$("#repeatCoachPlan").onclick=()=>{db.coachProgram.history.push({startDate:db.coachProgram.startDate,endDate:localKey(new Date()),cycle:db.coachProgram.cycle,programName:db.coachProgram.programName||"Coach programme",plan:db.coachProgram.plan||null});activateWithoutConfirm();};
+    if($("#repeatCoachPlan"))$("#repeatCoachPlan").onclick=()=>{db.coachProgram.history.push({startDate:db.coachProgram.startDate,endDate:localKey(new Date()),cycle:db.coachProgram.cycle,programName:db.coachProgram.programName||"Coach programme",plan:db.coachProgram.plan||null,review:db.coachProgram.latestReview||null});activateWithoutConfirm();};
     if($("#laterCoachPlan"))$("#laterCoachPlan").onclick=()=>toast("Programme review postponed");
     if($("#buildNewProgramme"))$("#buildNewProgramme").onclick=()=>window.openAdaptiveBuilder();
   }
