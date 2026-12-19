@@ -6,7 +6,7 @@
   const rows=[];
   (db.sessions||[]).forEach(session=>(session.exercises||[]).forEach(entry=>{
    const ex=db.exercises.find(x=>x.id===entry.exerciseId);if(!ex)return;
-   (entry.sets||[]).filter(set=>set.done).forEach(set=>{
+   (entry.sets||[]).filter(set=>set.done&&set.type!=="Warm-up").forEach(set=>{
     const weight=Number(set.weight)||0,reps=Number(set.reps)||0;
     if(reps>0)rows.push({exerciseId:ex.id,name:ex.name,muscle:ex.muscle||'Other',weight,reps,date:session.date||'',session:session.name||'Workout'});
    });
