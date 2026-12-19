@@ -134,7 +134,7 @@
   const finish=$("#finishSession");
   if(finish&&!finish.dataset.forgeWrapped){
    const original=finish.onclick;finish.dataset.forgeWrapped="1";
-   finish.onclick=()=>{session.warmupDone=$("#forgeWarmup")?.checked||false;session.cooldownDone=$("#forgeCooldown")?.checked||false;session.feedback=$("#forgeSessionFeedback")?.value||"";session.notes=$("#forgeSessionNote")?.value||"";saveActive();if(activeCountdown){clearInterval(activeCountdown);activeCountdown=null;}if(original)original();};
+   finish.onclick=()=>{session.warmupDone=$("#forgeWarmup")?.checked||false;session.cooldownDone=$("#forgeCooldown")?.checked||false;session.feedback=$("#forgeSessionFeedback")?.value||"";session.notes=$("#forgeSessionNote")?.value||"";saveActive();if(activeCountdown){clearInterval(activeCountdown);activeCountdown=null;}if(original)return original();};
   }
  }
  const baseSessionModal=renderSessionModal;
