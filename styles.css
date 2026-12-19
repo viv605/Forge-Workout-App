@@ -28,3 +28,13 @@ main{padding:22px 18px}.page{display:none}.page.active{display:block}.eyebrow{co
 .activity-bar{width:100%;min-height:4px;background:#33402f;border-radius:6px 6px 2px 2px;transition:height .25s ease}
 .activity-bar.has-workout{background:linear-gradient(180deg,#c0ff55,var(--green));box-shadow:0 0 12px rgba(163,255,18,.15)}
 @media(max-width:360px){.dash-stat{padding:10px 7px}.dash-stat strong{font-size:22px}.dash-stat small{font-size:7px}.activity-chart{gap:6px}}
+
+/* Coach programme */
+.coach-program-panel{margin:16px 0}
+.coach-week-preview{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;margin:14px 0}
+.coach-day-chip{min-width:0;background:#172416;border:1px solid #3c552b;border-radius:9px;padding:8px 3px;text-align:center}
+.coach-day-chip b,.coach-day-chip span{display:block}
+.coach-day-chip b{font-size:9px;color:var(--green);margin-bottom:5px}
+.coach-day-chip span{font-size:8px;color:var(--text);overflow-wrap:anywhere}
+.coach-day-chip.rest{background:#171b18;border-color:var(--line)}
+.coach-day-chip.rest b{color:var(--muted)}
