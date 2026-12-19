@@ -20,8 +20,10 @@
   if(db.active!==session){toast("This workout is no longer active");return false;}
   const currentIndex=session.exercises.indexOf(item);
   if(currentIndex<0)return false;
+  const wasRoundView=!!session.roundView;
   const removed=session.exercises.splice(currentIndex,1)[0];
-  try{persistActive();}catch(error){session.exercises.splice(currentIndex,0,removed);toast("Could not save the removal. The exercise has been kept.");return false;}
+  if(session.roundView&&session.exercises.length<2)session.roundView=false;
+  try{persistActive();}catch(error){session.exercises.splice(currentIndex,0,removed);session.roundView=wasRoundView;toast("Could not save the removal. The exercise has been kept.");return false;}
   renderSessionModal();
   toast(name+" removed from this workout");
   return true;
