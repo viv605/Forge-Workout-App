@@ -494,3 +494,74 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
  main{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
  .set-row{grid-template-columns:23px minmax(0,1fr) minmax(0,1fr) 24px 32px 49px}
 }
+
+/* FORGE Build 25 — coaching workflow, history and progress panels */
+.forge-history-card{align-items:center;gap:10px}
+.forge-history-card>div{min-width:0;flex:1}
+.forge-history-card p{line-height:1.4}
+.forge-history-summary,.forge-report-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin:12px 0}
+.forge-history-summary>div,.forge-report-grid>div{min-width:0;background:#0c120d;border:1px solid var(--line);border-radius:10px;padding:11px 5px;text-align:center}
+.forge-history-summary b,.forge-history-summary small,.forge-report-grid b,.forge-report-grid small,.forge-report-grid em{display:block}
+.forge-history-summary b,.forge-report-grid b{font-size:21px;color:var(--green)}
+.forge-history-summary small,.forge-report-grid small{font-size:7px;letter-spacing:.08em;color:var(--muted);margin-top:4px}
+.forge-report-grid em{font-style:normal;font-size:7px;line-height:1.35;color:var(--muted);margin-top:6px;overflow-wrap:anywhere}
+.forge-report-foot{font-size:9px;line-height:1.5;margin:10px 0 0}
+.forge-history-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.forge-history-meta span,.forge-history-meta b{font-size:9px}
+.forge-history-meta span{color:var(--muted);letter-spacing:.08em}
+.forge-history-checks{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.forge-history-checks span{font-size:9px;background:#111a13;border:1px solid var(--line);border-radius:8px;padding:8px}
+.forge-history-checks b{color:var(--green)}
+.forge-history-note{padding:10px 11px;margin:10px 0;background:#101910;border:1px solid #344a2b;border-radius:10px}
+.forge-history-note>b{font-size:8px;letter-spacing:.1em;color:var(--green)}
+.forge-history-note p{font-size:10px;line-height:1.5;color:var(--muted);white-space:pre-wrap;margin:6px 0 0}
+.forge-history-exercise{margin:10px 0;padding:12px}
+.forge-history-exercise>.section-heading{margin-top:0}
+.forge-history-exercise>.section-heading h3{font-size:12px;min-width:0;overflow-wrap:anywhere}
+.forge-history-exercise>.section-heading span{font-size:7px;color:var(--muted);white-space:nowrap}
+.forge-history-set{display:flex;align-items:flex-start;gap:9px;padding:9px 0;border-top:1px solid var(--line)}
+.forge-history-set-number{flex:0 0 52px;font-size:8px;color:var(--muted);letter-spacing:.04em;padding-top:2px}
+.forge-history-set>div{min-width:0;display:grid;gap:4px}
+.forge-history-set b{font-size:10px}
+.forge-history-set small{font-size:8px;color:var(--muted);line-height:1.4;overflow-wrap:anywhere}
+.forge-history-set.is-complete b{color:var(--green)}
+.forge-substitution-note{font-size:9px;line-height:1.4}
+.forge-permanent-note{margin-top:12px}
+.forge-permanent-note textarea{width:100%;min-height:72px;padding:10px;background:#090d0a;color:var(--text);border:1px solid var(--line);border-radius:10px;font:inherit;font-size:16px;line-height:1.45;resize:vertical}
+.forge-session-permanent-note{margin-top:10px;padding:9px 10px;background:#111a13;border:1px solid #405632;border-radius:9px}
+.forge-session-permanent-note b,.forge-routine-update>b{font-size:8px;letter-spacing:.1em;color:var(--green)}
+.forge-session-permanent-note p,.forge-routine-update p{font-size:9px;line-height:1.45;color:var(--muted);margin:5px 0 0;white-space:pre-wrap}
+.forge-routine-update{margin-top:9px;padding:10px;background:#171b13;border:1px solid #62542a;border-radius:10px}
+.forge-routine-update button{margin-top:9px}
+.forge-weekly-report,.forge-exercise-trend,.forge-movement-patterns{margin:18px 0 24px}
+.forge-weekly-report>.section-heading,.forge-exercise-trend>.section-heading,.forge-movement-patterns>.section-heading{margin-top:0}
+.forge-report-grid{margin:10px 0}
+.forge-trend-summary{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 2px 2px}
+.forge-trend-summary b{font-size:9px;color:var(--green);letter-spacing:.06em}
+.forge-trend-summary span{font-size:8px;color:var(--muted)}
+.forge-trend-svg{display:block;width:100%;height:auto;max-height:190px;margin:8px 0 2px;overflow:visible}
+.forge-trend-value{font-size:9px;fill:var(--text);font-weight:750}
+.forge-trend-date{font-size:8px;fill:var(--muted)}
+.forge-pattern-row{margin:12px 0}
+.forge-pattern-row>div:first-child{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:6px}
+.forge-pattern-row b{font-size:10px}
+.forge-pattern-row small{font-size:8px;color:var(--muted);text-align:right}
+.forge-pattern-track{height:7px;background:#0b100c;border-radius:8px;overflow:hidden}
+.forge-pattern-track i{display:block;height:100%;background:linear-gradient(90deg,#8bdc19,var(--green));border-radius:8px}
+.forge-update-routine,.forge-save-substitute{margin-top:8px}
+@media(max-width:430px){
+ .forge-history-summary,.forge-report-grid{gap:5px}
+ .forge-history-summary>div,.forge-report-grid>div{padding:10px 4px}
+ .forge-report-grid b,.forge-history-summary b{font-size:19px}
+ .forge-report-grid em{font-size:6px}
+ .forge-history-exercise{padding:10px}
+ .forge-pattern-row>div:first-child{align-items:flex-start;flex-direction:column;gap:3px}
+ .forge-pattern-row small{text-align:left}
+ .forge-trend-value{font-size:8px}
+}
+@media(max-width:360px){
+ .forge-history-set-number{flex-basis:44px}
+ .forge-history-checks{display:grid;grid-template-columns:1fr 1fr}
+ .forge-report-grid small,.forge-history-summary small{font-size:6px}
+ .forge-trend-date{font-size:7px}
+}
