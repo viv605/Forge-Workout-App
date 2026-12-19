@@ -77,10 +77,10 @@
       [db.active.exercises[i+1],db.active.exercises[i]]=[db.active.exercises[i],db.active.exercises[i+1]];
       refresh();
     });
-    wrap.querySelectorAll("[data-remove-ex]").forEach(b=>b.onclick=()=>{
+    wrap.querySelectorAll("[data-remove-ex]").forEach(b=>b.onclick=async()=>{
       const i=Number(b.dataset.removeEx);
       const name=db.exercises.find(x=>x.id===db.active?.exercises[i]?.exerciseId)?.name||"this exercise";
-      if(!confirm("Remove "+name+" from this workout? Its sets won't be included in the saved session."))return;
+      if(!await window.forgeConfirm("Remove "+name+" from this workout? Its logged sets will not be included when you save the session.",{title:"Remove this exercise?",confirmLabel:"REMOVE EXERCISE",danger:true}))return;
       db.active.exercises.splice(i,1);refresh();
     });
     wrap.querySelectorAll("[data-remove-set]").forEach(b=>b.onclick=()=>{
