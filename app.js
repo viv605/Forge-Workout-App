@@ -13,7 +13,7 @@ function fresh(){return {profile:{name:"",unit:"kg",autoTimer:true,restDuration:
 function load(){try{let d=JSON.parse(localStorage.getItem(KEY));return d?{...fresh(),...d,profile:{...fresh().profile,...d.profile}}:fresh()}catch{return fresh()}}
 function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
 function id(){return crypto.randomUUID?crypto.randomUUID():"id"+Date.now()+Math.random()}
-function dateKey(d=new Date()){return d.toISOString().slice(0,10)}
+function dateKey(d=new Date()){let x=new Date(d.getFullYear(),d.getMonth(),d.getDate());return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`}
 function toast(msg){let t=$("#toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),1800)}
 function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
 function go(tab){$$(".page").forEach(p=>p.classList.toggle("active",p.id===tab+"Page"));$$(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===tab));window.scrollTo(0,0);render()}
