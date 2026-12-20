@@ -1,4 +1,4 @@
-const CACHE="forge-shell-v28-2";
+const CACHE="forge-shell-v28-3";
 const FILES=["./","./index.html","./styles.css","./app.js","./coach.js","./adaptive.js","./intelligence.js","./guides.js","./controls.js","./progress.js","./planner.js","./milestones.js","./performance.js","./training-tools.js","./coach-report.js","./forge-dialogs.js","./personalisation.js","./circuit-mode.js","./forge-upgrades.js","./forge-grouping.js","./manifest.webmanifest","./icon.svg"];
 self.addEventListener("install",event=>{
  event.waitUntil((async()=>{

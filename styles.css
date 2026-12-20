@@ -610,3 +610,20 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .forge-group-badge small{font-size:7px;letter-spacing:.08em;color:var(--muted)}
 .forge-ungroup-btn{margin-left:auto}
 @media(max-width:360px){.forge-group-toolbar{padding:10px}.forge-group-select{font-size:7px;gap:3px}.forge-group-select input{width:16px;height:16px}}
+
+
+/* Build 28.3 — full exercise session history */
+.intelligence-history{margin-top:16px}
+.intelligence-history-title{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 8px}
+.intelligence-history-title>b{font-size:9px;letter-spacing:.08em;color:var(--green)}
+.intelligence-history-title>span{font-size:8px;color:var(--muted)}
+.intelligence-history-entry{padding:11px 0;border-top:1px solid var(--line)}
+.intelligence-history-head{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;margin-bottom:6px}
+.intelligence-history-head>b{font-size:10px;min-width:0;overflow-wrap:anywhere}
+.intelligence-history-head>time{font-size:8px;color:var(--muted);white-space:nowrap}
+.intelligence-history-set{display:grid;grid-template-columns:45px minmax(0,1fr) auto;align-items:center;gap:8px;padding:5px 0}
+.intelligence-history-set>b{font-size:8px;color:var(--muted)}
+.intelligence-history-set>span{font-size:9px;overflow-wrap:anywhere}
+.intelligence-history-set>small{font-size:7px;color:var(--muted)}
+.intelligence-history-note{font-size:9px;line-height:1.45;color:var(--muted);white-space:pre-wrap;margin:7px 0 0;padding:8px;background:#101910;border-radius:7px}
+@media(max-width:360px){.intelligence-history-head{flex-direction:column;gap:3px}.intelligence-history-set{grid-template-columns:39px minmax(0,1fr) auto;gap:5px}}
