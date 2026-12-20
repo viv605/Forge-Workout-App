@@ -64,8 +64,8 @@
     $("#guideClose").onclick=closeModal;
   };
   const previousModal=renderSessionModal;
-  renderSessionModal=function(){
-    previousModal();
+  renderSessionModal=function(...args){
+    previousModal(...args);
     const wrap=$("#activeExercises");if(!wrap||!db.active)return;
     [...wrap.querySelectorAll(".panel")].forEach((card,i)=>{
       const item=db.active.exercises[i];if(!item)return;
