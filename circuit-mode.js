@@ -151,9 +151,9 @@
   syncRestTicker(session);
  }
  const previousRender=renderSessionModal;
- renderSessionModal=function(){
+ renderSessionModal=function(...args){
   stopRestTicker();
-  previousRender();
+  previousRender(...args);
   const session=db.active,root=$("#modalContent"),wrap=$("#activeExercises");
   if(!session||!root||!wrap)return;
   const totalRounds=roundsIn(session);
