@@ -58,12 +58,12 @@
  }
  function addSessionTools(root,wrap,session){
   const checklist=document.createElement("section");checklist.className="session-prep-tools";
-  checklist.innerHTML='<div class="section-heading"><h2>Session checklist</h2><span>OPTIONAL</span></div><div class="session-check-grid"><label><input type="checkbox" id="forgeWarmup" '+(session.warmupDone?"checked":"")+'><span><b>Warm-up</b><small>Complete your coach-recommended warm-up</small></span></label><label><input type="checkbox" id="forgeCooldown" '+(session.cooldownDone?"checked":"")+'><span><b>Cool-down</b><small>Complete your usual cool-down</small></span></label></div><label class="field-label" for="forgeSessionFeedback">HOW DID THIS SESSION FEEL?</label><select id="forgeSessionFeedback" class="search"><option value="">Not recorded</option><option value="Comfortable">Comfortable</option><option value="Challenging">Challenging</option><option value="Unusually difficult">Unusually difficult</option><option value="Mixed">Mixed</option></select><label class="field-label" for="forgeSessionNote">SESSION NOTES</label><textarea id="forgeSessionNote" rows="2" placeholder="Anything useful to remember?">'+esc(session.notes||"")+'</textarea>';
+  checklist.innerHTML='<div class="section-heading"><h2>Session prep & rating</h2><span>OPTIONAL</span></div><div class="session-check-grid"><label><input type="checkbox" id="forgeWarmup" '+(session.warmupDone?"checked":"")+'><span><b>Warm-up</b><small>Complete your coach-recommended warm-up</small></span></label><label><input type="checkbox" id="forgeCooldown" '+(session.cooldownDone?"checked":"")+'><span><b>Cool-down</b><small>Complete your usual cool-down</small></span></label></div><div class="session-intensity"><div class="session-intensity-heading"><label class="field-label" for="forgeSessionIntensity">SESSION INTENSITY (RPE)</label><b id="forgeIntensityValue">'+(Number.isFinite(Number(session.intensity))&&session.intensity!==null?Number(session.intensity)+"/10":"Not rated")+'</b></div><input id="forgeSessionIntensity" type="range" min="1" max="10" step="1" value="'+(Number.isFinite(Number(session.intensity))&&session.intensity!==null?Number(session.intensity):5)+'" aria-describedby="forgeIntensityScale"><div class="session-intensity-scale" id="forgeIntensityScale"><span>1 · Very easy</span><span>5 · Moderate</span><span>10 · Extremely hard</span></div><small class="muted">Rate how demanding the whole session felt. This is effort, not pain — stop and tell your coach if something hurts.</small></div><label class="field-label" for="forgeSessionNote">SESSION NOTES</label><textarea id="forgeSessionNote" rows="2" placeholder="Anything useful to remember?">'+esc(session.notes||"")+'</textarea>';
   root.insertBefore(checklist,wrap);
-  $("#forgeSessionFeedback").value=session.feedback||"";
+  const intensity=$("#forgeSessionIntensity"),intensityValue=$("#forgeIntensityValue");
+  if(intensity){intensity.oninput=()=>{session.intensity=Number(intensity.value);if(intensityValue)intensityValue.textContent=session.intensity+"/10";saveActive();};}
   $("#forgeWarmup").onchange=e=>{session.warmupDone=e.target.checked;saveActive();};
   $("#forgeCooldown").onchange=e=>{session.cooldownDone=e.target.checked;saveActive();};
-  $("#forgeSessionFeedback").onchange=e=>{session.feedback=e.target.value;saveActive();};
   $("#forgeSessionNote").oninput=e=>{session.notes=e.target.value;saveActive();};
   [...wrap.querySelectorAll(".panel")].forEach((card,i)=>{
    const entry=session.exercises[i];if(!entry)return;
@@ -139,7 +139,7 @@
   const finish=$("#finishSession");
   if(finish&&!finish.dataset.forgeWrapped){
    const original=finish.onclick;finish.dataset.forgeWrapped="1";
-   finish.onclick=()=>{session.warmupDone=$("#forgeWarmup")?.checked||false;session.cooldownDone=$("#forgeCooldown")?.checked||false;session.feedback=$("#forgeSessionFeedback")?.value||"";session.notes=$("#forgeSessionNote")?.value||"";saveActive();if(activeCountdown){clearInterval(activeCountdown);activeCountdown=null;}if(original)return original();};
+   finish.onclick=()=>{session.warmupDone=$("#forgeWarmup")?.checked||false;session.cooldownDone=$("#forgeCooldown")?.checked||false;session.intensity=Number.isFinite(Number(session.intensity))&&session.intensity!==null?Number(session.intensity):null;session.notes=$("#forgeSessionNote")?.value||"";saveActive();if(activeCountdown){clearInterval(activeCountdown);activeCountdown=null;}if(original)return original();};
   }
  }
  const baseSessionModal=renderSessionModal;
