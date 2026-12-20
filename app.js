@@ -223,8 +223,50 @@ function openSessionExercisePicker(){
  search.oninput=draw;
  draw();
 }
+function openChangeExercisePicker(exerciseIndex){
+ const sessionScrollTop=$("#modalContent")?.scrollTop||0;
+ const active=db.active;
+ const entry=active?.exercises?.[exerciseIndex];
+ if(!active||!entry){toast("Exercise could not be found");return;}
+ if(active.pausedAt){toast("Resume your workout before changing exercises");return;}
+ const currentExerciseId=entry.exerciseId;
+ modal('<div class="eyebrow">UPDATE YOUR SESSION</div>'+
+  '<div class="section-heading"><h2>Change exercise</h2><button type="button" class="text-btn" id="changeExerciseBack">BACK</button></div>'+
+  '<p class="muted">Your existing sets, weights, reps and completion marks will stay with this exercise entry.</p>'+
+  '<input class="search" id="changeExerciseSearch" type="search" placeholder="Search exercise library" autocomplete="off">'+
+  '<div class="quick-picker-count" id="changeExerciseCount"></div>'+
+  '<div class="stack quick-picker-results" id="changeExerciseResults"></div>');
+ const search=$("#changeExerciseSearch"),results=$("#changeExerciseResults"),count=$("#changeExerciseCount"),back=$("#changeExerciseBack");
+ if(!search||!results||!count||!back){toast("Exercise picker could not open");return;}
+ back.onclick=()=>renderSessionModal(sessionScrollTop);
+ const draw=()=>{
+  const query=search.value.trim().toLowerCase();
+  const exercises=(db.exercises||[]).filter(ex=>ex.id!==currentExerciseId&&(String(ex.name||"")+" "+String(ex.muscle||"")+" "+String(ex.equipment||"")).toLowerCase().includes(query)).sort((a,b)=>String(a.name||"").localeCompare(String(b.name||"")));
+  count.textContent=exercises.length+" EXERCISE"+(exercises.length===1?"":"S")+" FOUND";
+  results.innerHTML=exercises.map(ex=>{
+   const already=(db.active?.exercises||[]).some((item,index)=>index!==exerciseIndex&&item.exerciseId===ex.id);
+   return '<div class="item-card quick-picker-result"><div class="quick-picker-exercise"><h3>'+esc(ex.name||"Exercise")+'</h3><p>'+esc(ex.muscle||"Other")+' · '+esc(ex.equipment||"Other")+'</p></div><button type="button" class="mini-btn" data-replace-exercise="'+esc(ex.id)+'" '+(already?'disabled':'')+'>'+(already?'IN WORKOUT':'SELECT')+'</button></div>';
+  }).join("")||'<div class="empty">No matching exercises. Try another search.</div>';
+  results.querySelectorAll("[data-replace-exercise]").forEach(button=>button.onclick=()=>{
+   const current=db.active;
+   if(!current||current.id!==active.id||!current.exercises[exerciseIndex]){toast("This workout is no longer active");return;}
+   if(current.pausedAt){toast("Resume your workout before changing exercises");return;}
+   const replacement=db.exercises.find(item=>item.id===button.dataset.replaceExercise);
+   if(!replacement)return;
+   if(current.exercises.some((item,index)=>index!==exerciseIndex&&item.exerciseId===replacement.id)){toast("That exercise is already in this workout");return;}
+   const previousId=current.exercises[exerciseIndex].exerciseId;
+   current.exercises[exerciseIndex].exerciseId=replacement.id;
+   try{localStorage.setItem(KEY,JSON.stringify(db));}
+   catch(error){current.exercises[exerciseIndex].exerciseId=previousId;toast("Could not save the change. Check device storage.");return;}
+   toast("Exercise changed to "+replacement.name);
+   renderSessionModal(sessionScrollTop);
+  });
+ };
+ search.oninput=draw;
+ draw();
+}
 function renderSessionModal(restoreScrollTop){let s=db.active;if(!s)return;const sessionScrollTop=Number.isFinite(restoreScrollTop)?restoreScrollTop:($("#modalContent")?.scrollTop||0);modal(`<div class="eyebrow">ACTIVE SESSION</div><h2>${esc(s.name)}</h2><p class="muted">Started ${new Date(s.started).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}. Your changes save automatically.</p><div id="activeExercises"></div><button class="secondary full" id="addSessionExercise">＋ ADD EXERCISE</button><button class="primary full" id="finishSession">FINISH WORKOUT</button><button class="danger full" id="cancelSession">CANCEL WORKOUT</button>`);
- const draw=()=>{let wrap=$("#activeExercises");wrap.innerHTML=s.exercises.map((e,i)=>{let ex=db.exercises.find(x=>x.id===e.exerciseId);return `<div class="panel" style="margin:12px 0"><div class="section-heading"><h2>${esc(ex?.name||"Exercise")}</h2><button class="text-btn" data-addset="${i}">＋ SET</button></div><div class="set-row"><small>SET</small><small>WEIGHT (${db.profile.unit})</small><small>REPS</small><small>✓</small></div>${e.sets.map((set,j)=>`<div class="set-row"><span>${j+1}</span><input type="number" min="0" step="0.5" placeholder="0" value="${esc(set.weight)}" data-weight="${i}-${j}"><input type="number" min="0" step="1" placeholder="0" value="${esc(set.reps)}" data-reps="${i}-${j}"><input type="checkbox" ${set.done?"checked":""} data-done="${i}-${j}" aria-label="Set completed"></div>`).join("")}<p class="muted" style="font-size:10px">Previous: ${previousFor(e.exerciseId)}</p></div>`}).join("")||'<div class="empty workout-empty-state"><b>Your workout is empty</b><span>Add exercises to build this session.</span></div>';$$("[data-weight]").forEach(x=>{const saveValue=()=>{let [i,j]=x.dataset.weight.split("-").map(Number);if(s.exercises[i]?.sets[j]){s.exercises[i].sets[j].weight=x.value;persistActive()}};x.oninput=saveValue;x.onchange=saveValue});$$("[data-reps]").forEach(x=>{const saveValue=()=>{let [i,j]=x.dataset.reps.split("-").map(Number);if(s.exercises[i]?.sets[j]){s.exercises[i].sets[j].reps=x.value;persistActive()}};x.oninput=saveValue;x.onchange=saveValue});$$("[data-done]").forEach(x=>x.onchange=()=>{let [i,j]=x.dataset.done.split("-").map(Number);s.exercises[i].sets[j].done=x.checked;persistActive();if(x.checked&&db.profile.autoTimer)startRestTimer()});$$("[data-addset]").forEach(x=>x.onclick=()=>{const sets=s.exercises[+x.dataset.addset].sets,previous=sets[sets.length-1]||{};sets.push({weight:"",reps:"",target:previous.target||"",unit:previous.unit||"reps",perSide:!!previous.perSide,note:previous.note||"",done:false,type:"Working"});persistActive();renderSessionModal()})};draw();
+ const draw=()=>{let wrap=$("#activeExercises");wrap.innerHTML=s.exercises.map((e,i)=>{let ex=db.exercises.find(x=>x.id===e.exerciseId);return `<div class="panel" style="margin:12px 0"><div class="section-heading"><h2>${esc(ex?.name||"Exercise")}</h2><div class="row" style="gap:8px;align-items:center"><button class="text-btn" data-change-exercise="${i}">CHANGE</button><button class="text-btn" data-addset="${i}">＋ SET</button></div></div><div class="set-row"><small>SET</small><small>WEIGHT (${db.profile.unit})</small><small>REPS</small><small>✓</small></div>${e.sets.map((set,j)=>`<div class="set-row"><span>${j+1}</span><input type="number" min="0" step="0.5" placeholder="0" value="${esc(set.weight)}" data-weight="${i}-${j}"><input type="number" min="0" step="1" placeholder="0" value="${esc(set.reps)}" data-reps="${i}-${j}"><input type="checkbox" ${set.done?"checked":""} data-done="${i}-${j}" aria-label="Set completed"></div>`).join("")}<p class="muted" style="font-size:10px">Previous: ${previousFor(e.exerciseId)}</p></div>`}).join("")||'<div class="empty workout-empty-state"><b>Your workout is empty</b><span>Add exercises to build this session.</span></div>';$$("[data-weight]").forEach(x=>{const saveValue=()=>{let [i,j]=x.dataset.weight.split("-").map(Number);if(s.exercises[i]?.sets[j]){s.exercises[i].sets[j].weight=x.value;persistActive()}};x.oninput=saveValue;x.onchange=saveValue});$$("[data-reps]").forEach(x=>{const saveValue=()=>{let [i,j]=x.dataset.reps.split("-").map(Number);if(s.exercises[i]?.sets[j]){s.exercises[i].sets[j].reps=x.value;persistActive()}};x.oninput=saveValue;x.onchange=saveValue});$$("[data-done]").forEach(x=>x.onchange=()=>{let [i,j]=x.dataset.done.split("-").map(Number);s.exercises[i].sets[j].done=x.checked;persistActive();if(x.checked&&db.profile.autoTimer)startRestTimer()});$("[data-addset]").forEach(x=>x.onclick=()=>{const sets=s.exercises[+x.dataset.addset].sets,previous=sets[sets.length-1]||{};sets.push({weight:"",reps:"",target:previous.target||"",unit:previous.unit||"reps",perSide:!!previous.perSide,note:previous.note||"",done:false,type:"Working"});persistActive();renderSessionModal()});$("[data-change-exercise]").forEach(x=>x.onclick=()=>openChangeExercisePicker(+x.dataset.changeExercise))};draw();
  $("#modalContent").scrollTop=sessionScrollTop;
  $("#addSessionExercise").onclick=()=>openSessionExercisePicker();
  $("#finishSession").onclick=async()=>{let sets=s.exercises.reduce((n,e)=>n+e.sets.filter(x=>x.done).length,0);if(!sets&&!await window.forgeConfirm("You have not marked any sets as complete. Do you still want to save this workout?",{title:"Finish without completed sets?",confirmLabel:"FINISH ANYWAY"}))return;db.sessions.push({id:s.id,name:s.name,date:dateKey(),started:s.started,ended:Date.now(),feedback:s.feedback||"",notes:s.notes||"",warmupDone:!!s.warmupDone,cooldownDone:!!s.cooldownDone,exercises:JSON.parse(JSON.stringify(s.exercises))});db.active=null;save();closeModal();toast("Workout saved. Great work!")};
