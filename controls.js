@@ -43,8 +43,8 @@
   const removed=item.sets.splice(index,1)[0];
   if(!saveAndRender()){item.sets.splice(index,0,removed);}
  }
- renderSessionModal=function(){
-  baseRenderSessionModal();
+ renderSessionModal=function(...args){
+  baseRenderSessionModal(...args);
   const session=db.active,modalRoot=$("#modalContent"),wrap=$("#activeExercises");
   if(!session||!modalRoot||!wrap)return;
   const paused=!!session.pausedAt;
