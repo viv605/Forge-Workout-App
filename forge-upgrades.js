@@ -237,8 +237,8 @@
   panel.querySelector("#savePermanentExerciseNote").onclick=()=>saveExerciseNote(exercise,panel.querySelector("#forgePermanentExerciseNote").value);
  };
  const previousSessionModal=renderSessionModal;
- renderSessionModal=function(){
-  previousSessionModal();
+ renderSessionModal=function(...args){
+  previousSessionModal(...args);
   if(!db.active)return;
   const cards=$$("#activeExercises .panel");
   cards.forEach((card,index)=>{

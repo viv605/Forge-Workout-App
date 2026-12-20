@@ -7,8 +7,8 @@
  const groupedEntries=()=>new Map((db.active?.exercises||[]).filter(entry=>entry.groupId).map(entry=>[entry.groupId,entry.groupName||"Superset"]));
  const clearSelection=()=>selected.clear();
  const baseRenderSessionModal=renderSessionModal;
- renderSessionModal=function(){
-  baseRenderSessionModal();
+ renderSessionModal=function(...args){
+  baseRenderSessionModal(...args);
   const session=db.active,root=$("#modalContent"),wrap=$("#activeExercises");
   if(!session||!root||!wrap)return;
   if(lastSessionId!==session.id){selected.clear();lastSessionId=session.id;}
