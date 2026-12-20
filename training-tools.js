@@ -143,7 +143,7 @@
   }
  }
  const baseSessionModal=renderSessionModal;
- renderSessionModal=function(){baseSessionModal();const root=$("#modalContent"),wrap=$("#activeExercises");if(db.active&&root&&wrap)addSessionTools(root,wrap,db.active);};
+ renderSessionModal=function(...args){baseSessionModal(...args);const root=$("#modalContent"),wrap=$("#activeExercises");if(db.active&&root&&wrap)addSessionTools(root,wrap,db.active);};
  function renderReview(){
   const p=db.coachProgram,page=$("#coachProgramPanel");if(!p||!page||!p.active||!p.startDate)return;
   const now=today(),start=new Date(p.startDate+"T12:00:00"),current=new Date(now+"T12:00:00"),days=Math.floor((current-start)/86400000);
