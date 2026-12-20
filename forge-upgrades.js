@@ -27,7 +27,7 @@
   const completed=exercises.reduce((count,entry)=>count+(entry.sets||[]).filter(set=>set.done).length,0);
   const extras=[session.date||"Date not recorded",exercises.length+" exercises",completed+" completed sets"];
   if(session.ended&&session.started)extras.push(durationLabel(session.started,session.ended));
-  return '<article class="item-card forge-history-card"><div><h3>'+escapeText(session.name||"Workout")+'</h3><p>'+extras.map(escapeText).join(" · ")+'</p>'+(session.feedback?'<small class="muted">FELT: '+escapeText(session.feedback)+'</small>':"")+'</div><button class="mini-btn" data-session="'+escapeText(session.id)+'">VIEW</button></article>';
+  return '<article class="item-card forge-history-card"><div><h3>'+escapeText(session.name||"Workout")+'</h3><p>'+extras.map(escapeText).join(" · ")+'</p>'+(Number.isFinite(Number(session.intensity))&&session.intensity!==null?'<small class="muted">INTENSITY: '+Number(session.intensity)+'/10</small>':(session.feedback?'<small class="muted">FELT: '+escapeText(session.feedback)+'</small>':""))+'</div><button class="mini-btn" data-session="'+escapeText(session.id)+'">VIEW</button></article>';
  };
  openSavedSession=function(sessionId){
   const session=allSessions().find(item=>item.id===sessionId);
@@ -50,7 +50,7 @@
     (entry.exerciseNote?'<div class="forge-history-note"><b>SESSION EXERCISE NOTE</b><p>'+escapeText(entry.exerciseNote)+'</p></div>':"")+setHTML+'</section>';
   }).join("");
   const sessionNotes=session.notes?'<section class="forge-history-note"><b>SESSION NOTES</b><p>'+escapeText(session.notes)+'</p></section>':"";
-  const feedback=session.feedback?'<div class="forge-history-meta"><span>SESSION FEEDBACK</span><b>'+escapeText(session.feedback)+'</b></div>':"";
+  const feedback=Number.isFinite(Number(session.intensity))&&session.intensity!==null?'<div class="forge-history-meta"><span>SESSION INTENSITY</span><b>'+Number(session.intensity)+' / 10</b></div>':(session.feedback?'<div class="forge-history-meta"><span>SESSION FEEDBACK</span><b>'+escapeText(session.feedback)+'</b></div>':"");
   const checks='<div class="forge-history-checks"><span>Warm-up: <b>'+(session.warmupDone?"Completed":"Not recorded")+'</b></span><span>Cool-down: <b>'+(session.cooldownDone?"Completed":"Not recorded")+'</b></span></div>';
   modal('<div class="eyebrow">SAVED WORKOUT</div><h2>'+escapeText(session.name||"Workout")+'</h2><p class="muted">'+escapeText(session.date||"Date not recorded")+' · '+escapeText(duration)+'</p>'+
    '<div class="forge-history-summary"><div><b>'+exercises.length+'</b><small>EXERCISES</small></div><div><b>'+completed+'</b><small>COMPLETED SETS</small></div><div><b>'+working+'</b><small>WORKING SETS</small></div></div>'+
@@ -161,7 +161,7 @@
    modal('<div class="eyebrow">EDIT SAVED WORKOUT</div><h2>Workout details</h2>'+
     '<label class="field-label" for="forgeEditName">WORKOUT NAME</label><input class="search" id="forgeEditName" maxlength="60" value="'+escapeText(draft.name||"Workout")+'">'+
     '<label class="field-label" for="forgeEditDate">WORKOUT DATE</label><input class="search" id="forgeEditDate" type="date" value="'+escapeText(draft.date||"")+'">'+
-    '<label class="field-label" for="forgeEditFeedback">SESSION FEEDBACK</label><select class="search" id="forgeEditFeedback"><option value="">Not recorded</option>'+["Comfortable","Challenging","Unusually difficult","Mixed"].map(value=>'<option '+(draft.feedback===value?"selected":"")+'>'+value+'</option>').join("")+'</select>'+
+    '<label class="field-label" for="forgeEditIntensity">SESSION INTENSITY (1–10)</label><input class="search" id="forgeEditIntensity" type="number" min="1" max="10" step="1" placeholder="Not recorded" value="'+(Number.isFinite(Number(draft.intensity))&&draft.intensity!==null?escapeText(draft.intensity):"")+'">'+
     '<label class="field-label" for="forgeEditNotes">WORKOUT NOTES</label><textarea class="search" id="forgeEditNotes" rows="3">'+escapeText(draft.notes||"")+'</textarea>'+
     '<label class="forge-edit-done"><input type="checkbox" id="forgeEditWarmup" '+(draft.warmupDone?"checked":"")+'> Warm-up completed</label>'+
     '<label class="forge-edit-done"><input type="checkbox" id="forgeEditCooldown" '+(draft.cooldownDone?"checked":"")+'> Cool-down completed</label>'+
@@ -173,7 +173,7 @@
    const root=$("#modalContent");
    root.querySelector("#forgeEditName").oninput=e=>draft.name=e.target.value;
    root.querySelector("#forgeEditDate").onchange=e=>draft.date=e.target.value;
-   root.querySelector("#forgeEditFeedback").onchange=e=>draft.feedback=e.target.value;
+   root.querySelector("#forgeEditIntensity").onchange=e=>{const value=e.target.value.trim();draft.intensity=value?Math.max(1,Math.min(10,Math.round(Number(value)))):null;};
    root.querySelector("#forgeEditNotes").oninput=e=>draft.notes=e.target.value;
    root.querySelector("#forgeEditWarmup").onchange=e=>draft.warmupDone=e.target.checked;
    root.querySelector("#forgeEditCooldown").onchange=e=>draft.cooldownDone=e.target.checked;

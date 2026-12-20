@@ -23,7 +23,7 @@
     });
     return "  - "+name+": "+work.length+" working sets"+(warm?", "+warm+" warm-up":"")+(sets.length?" ("+sets.map(x=>(x.weight?x.weight+" "+(db.profile.unit||"kg")+" · ":"")+(x.reps||"—")+" "+(x.unit==="seconds"?(x.perSide?"sec/side":"sec"):(x.perSide?"reps/side":"reps"))).join(", ")+")":"")+(entry.exerciseNote?"\n    Note: "+entry.exerciseNote:"");
    }).join("\n");
-   return s.date+" — "+s.name+(s.duration?" · "+s.duration+" min":"")+"\n"+exercises+(s.feedback?"\n  Session feel: "+s.feedback:"")+(s.warmupDone?"\n  Warm-up checklist: completed":"")+(s.cooldownDone?"\n  Cool-down checklist: completed":"")+(s.notes?"\n  Notes: "+s.notes:"");
+   return s.date+" — "+s.name+(s.duration?" · "+s.duration+" min":"")+"\n"+exercises+(Number.isFinite(Number(s.intensity))&&s.intensity!==null?"\n  Session intensity (RPE): "+s.intensity+"/10":(s.feedback?"\n  Session feel: "+s.feedback:""))+(s.warmupDone?"\n  Warm-up checklist: completed":"")+(s.cooldownDone?"\n  Cool-down checklist: completed":"")+(s.notes?"\n  Notes: "+s.notes:"");
   });
   const recordLines=Object.entries(bests).sort((a,b)=>b[1].date.localeCompare(a[1].date)).slice(0,8).map(([name,r])=>"  - "+name+": "+(r.weight?r.weight+" "+(db.profile.unit||"kg")+" · ":"")+(r.quantity+" "+(r.unit==="seconds"?(r.perSide?"sec/side":"sec"):(r.perSide?"reps/side":"reps")))+" · "+r.date);
   const reviews=(db.coachProgram?.reviewHistory||[]).filter(r=>r.date>=start&&r.date<=end);
