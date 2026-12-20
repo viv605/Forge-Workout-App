@@ -27,7 +27,7 @@
     const max=Math.max(1,...vals);
     const bars=recent.map((r,i)=>'<div class="intelligence-bar-col"><b>'+ (vals[i]||0) +'</b><div class="intelligence-bar-track"><i style="height:'+Math.max(5,vals[i]/max*100)+'%"></i></div><small>'+String(r.session.date||"").slice(5)+'</small></div>').join("");
     const latest=rows[rows.length-1],prior=rows.length>1?rows[rows.length-2]:null;
-    const latestBest=vals[vals.length-1],priorBest=prior?Math.max(0,...completed(prior.exercise).map(s=>weighted?(Number(s.weight)||0):1)):null;
+    const priorBest=prior?(weighted?Math.max(0,...completed(prior.exercise).map(s=>Number(s.weight)||0)):completed(prior.exercise).length):null;
     const currentBest=weighted?Math.max(0,...completed(latest.exercise).map(s=>Number(s.weight)||0)):completed(latest.exercise).length;
     let comparison=prior? (weighted?(currentBest>priorBest?"Your latest logged top weight is higher than the previous session.":currentBest<priorBest?"Your latest logged top weight is lower than the previous session.":"Your top logged weight matches the previous session."):(currentBest>priorBest?"You completed more sets than last time.":currentBest<priorBest?"You completed fewer sets than last time.":"Completed set count matches last time.")):"This is your first recorded session for this exercise.";
     const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
