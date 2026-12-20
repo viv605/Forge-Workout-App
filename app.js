@@ -178,8 +178,9 @@ function routineModal(rid){let r=db.routines.find(x=>x.id===rid),chosen=r?[...r.
 $("#newRoutineBtn").onclick=()=>routineModal();$("#quickStartBtn").onclick=quickStart;
 function quickStart(){startSession({id:null,name:"Quick workout",exercises:[]})}
 function startSession(r){if(db.active){openSession();return}db.active={id:id(),name:r.name,started:Date.now(),routineId:r.id||null,exercises:r.exercises.map((exid,index)=>({exerciseId:exid,routineExerciseIndex:index,sets:[{weight:"",reps:"",done:false,type:"Working"}]}))};save();openSession()}
-function openSession(){let s=db.active;if(!s)return;renderSessionModal()}
+function openSession(restoreScrollTop){let s=db.active;if(!s)return;renderSessionModal(restoreScrollTop)}
 function openSessionExercisePicker(){
+ const sessionScrollTop=$("#modalContent")?.scrollTop||0;
  const active=db.active;
  if(!active){toast("Start a workout before adding exercises");return;}
  if(active.pausedAt){toast("Resume your workout before adding exercises");return;}
@@ -193,7 +194,7 @@ function openSessionExercisePicker(){
  );
  const search=$("#quickAddExerciseSearch"),results=$("#quickAddExerciseResults"),count=$("#quickAddExerciseCount"),back=$("#quickAddBack");
  if(!search||!results||!count||!back){toast("Exercise picker could not open");return;}
- back.onclick=()=>renderSessionModal();
+ back.onclick=()=>renderSessionModal(sessionScrollTop);
  const draw=()=>{
   const query=search.value.trim().toLowerCase();
   const exercises=(db.exercises||[]).filter(ex=>(String(ex.name||"")+" "+String(ex.muscle||"")+" "+String(ex.equipment||"")).toLowerCase().includes(query)).sort((a,b)=>String(a.name||"").localeCompare(String(b.name||"")));
@@ -215,15 +216,16 @@ function openSessionExercisePicker(){
     try{localStorage.setItem(KEY,JSON.stringify(db));}
     catch(error){current.exercises.pop();toast("Could not save the exercise. Check device storage.");return;}
     toast(exercise.name+" added");
-    renderSessionModal();
+    renderSessionModal(sessionScrollTop);
    };
   });
  };
  search.oninput=draw;
  draw();
 }
-function renderSessionModal(){let s=db.active;if(!s)return;modal(`<div class="eyebrow">ACTIVE SESSION</div><h2>${esc(s.name)}</h2><p class="muted">Started ${new Date(s.started).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}. Your changes save automatically.</p><div id="activeExercises"></div><button class="secondary full" id="addSessionExercise">＋ ADD EXERCISE</button><button class="primary full" id="finishSession">FINISH WORKOUT</button><button class="danger full" id="cancelSession">CANCEL WORKOUT</button>`);
+function renderSessionModal(restoreScrollTop){let s=db.active;if(!s)return;const sessionScrollTop=Number.isFinite(restoreScrollTop)?restoreScrollTop:($("#modalContent")?.scrollTop||0);modal(`<div class="eyebrow">ACTIVE SESSION</div><h2>${esc(s.name)}</h2><p class="muted">Started ${new Date(s.started).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}. Your changes save automatically.</p><div id="activeExercises"></div><button class="secondary full" id="addSessionExercise">＋ ADD EXERCISE</button><button class="primary full" id="finishSession">FINISH WORKOUT</button><button class="danger full" id="cancelSession">CANCEL WORKOUT</button>`);
  const draw=()=>{let wrap=$("#activeExercises");wrap.innerHTML=s.exercises.map((e,i)=>{let ex=db.exercises.find(x=>x.id===e.exerciseId);return `<div class="panel" style="margin:12px 0"><div class="section-heading"><h2>${esc(ex?.name||"Exercise")}</h2><button class="text-btn" data-addset="${i}">＋ SET</button></div><div class="set-row"><small>SET</small><small>WEIGHT (${db.profile.unit})</small><small>REPS</small><small>✓</small></div>${e.sets.map((set,j)=>`<div class="set-row"><span>${j+1}</span><input type="number" min="0" step="0.5" placeholder="0" value="${esc(set.weight)}" data-weight="${i}-${j}"><input type="number" min="0" step="1" placeholder="0" value="${esc(set.reps)}" data-reps="${i}-${j}"><input type="checkbox" ${set.done?"checked":""} data-done="${i}-${j}" aria-label="Set completed"></div>`).join("")}<p class="muted" style="font-size:10px">Previous: ${previousFor(e.exerciseId)}</p></div>`}).join("")||'<div class="empty workout-empty-state"><b>Your workout is empty</b><span>Add exercises to build this session.</span></div>';$$("[data-weight]").forEach(x=>{const saveValue=()=>{let [i,j]=x.dataset.weight.split("-").map(Number);if(s.exercises[i]?.sets[j]){s.exercises[i].sets[j].weight=x.value;persistActive()}};x.oninput=saveValue;x.onchange=saveValue});$$("[data-reps]").forEach(x=>{const saveValue=()=>{let [i,j]=x.dataset.reps.split("-").map(Number);if(s.exercises[i]?.sets[j]){s.exercises[i].sets[j].reps=x.value;persistActive()}};x.oninput=saveValue;x.onchange=saveValue});$$("[data-done]").forEach(x=>x.onchange=()=>{let [i,j]=x.dataset.done.split("-").map(Number);s.exercises[i].sets[j].done=x.checked;persistActive();if(x.checked&&db.profile.autoTimer)startRestTimer()});$$("[data-addset]").forEach(x=>x.onclick=()=>{const sets=s.exercises[+x.dataset.addset].sets,previous=sets[sets.length-1]||{};sets.push({weight:"",reps:"",target:previous.target||"",unit:previous.unit||"reps",perSide:!!previous.perSide,note:previous.note||"",done:false,type:"Working"});persistActive();renderSessionModal()})};draw();
+ $("#modalContent").scrollTop=sessionScrollTop;
  $("#addSessionExercise").onclick=()=>openSessionExercisePicker();
  $("#finishSession").onclick=async()=>{let sets=s.exercises.reduce((n,e)=>n+e.sets.filter(x=>x.done).length,0);if(!sets&&!await window.forgeConfirm("You have not marked any sets as complete. Do you still want to save this workout?",{title:"Finish without completed sets?",confirmLabel:"FINISH ANYWAY"}))return;db.sessions.push({id:s.id,name:s.name,date:dateKey(),started:s.started,ended:Date.now(),feedback:s.feedback||"",notes:s.notes||"",warmupDone:!!s.warmupDone,cooldownDone:!!s.cooldownDone,exercises:JSON.parse(JSON.stringify(s.exercises))});db.active=null;save();closeModal();toast("Workout saved. Great work!")};
  $("#cancelSession").onclick=async()=>{if(await window.forgeConfirm("This session and its unsaved entries will be discarded. This cannot be undone.",{title:"Cancel this workout?",confirmLabel:"DISCARD WORKOUT",danger:true})){db.active=null;save();closeModal()}};
@@ -232,10 +234,11 @@ function persistActive(){localStorage.setItem(KEY,JSON.stringify(db))}
 function previousFor(exid){let old=[...db.sessions].reverse().flatMap(s=>s.exercises).find(e=>e.exerciseId===exid);if(!old)return"No previous record";let done=old.sets.filter(x=>x.done);return done.length?done.map(x=>`${x.weight||0}${db.profile.unit} × ${x.reps||0}`).join(", "):"No completed sets"}
 let timerInterval=null;
 function startRestTimer(){
+ const sessionScrollTop=$("#modalContent")?.scrollTop||0;
  if(timerInterval)clearInterval(timerInterval);
  let end=Date.now()+db.profile.restDuration*1000;
  modal(`<div class="eyebrow">REST TIMER</div><h2>Recover. Then go again.</h2><div id="timerDisplay" style="font-size:64px;text-align:center;color:var(--green);font-weight:900;padding:25px 0">--:--</div><div class="row"><button class="secondary" id="add15">+15 SEC</button><button class="secondary" id="add30">+30 SEC</button></div><button class="primary full" id="skipTimer">SKIP REST</button>`);
- const finishRest=()=>{if(timerInterval){clearInterval(timerInterval);timerInterval=null;}closeModal();if(db.active)openSession();};
+ const finishRest=()=>{if(timerInterval){clearInterval(timerInterval);timerInterval=null;}closeModal();if(db.active)openSession(sessionScrollTop);};
  const update=()=>{
   const rem=Math.max(0,Math.ceil((end-Date.now())/1000));
   const display=$("#timerDisplay");if(display)display.textContent=`${String(Math.floor(rem/60)).padStart(2,"0")}:${String(rem%60).padStart(2,"0")}`;
