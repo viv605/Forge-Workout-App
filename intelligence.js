@@ -19,16 +19,27 @@
   }
   function exerciseMarkup(id){
     if(!id)return '<div class="empty">Log a workout to see exercise progress here.</div>';
-    const rows=historyFor(id).slice(-8),ex=db.exercises.find(e=>e.id===id);
+    const rows=historyFor(id),ex=db.exercises.find(e=>e.id===id);
     if(!rows.length)return '<div class="empty">No completed sets recorded for this exercise yet.</div>';
+    const recent=rows.slice(-8);
     const weighted=rows.some(r=>completed(r.exercise).some(s=>Number(s.weight)>0));
-    const vals=rows.map(r=>weighted?Math.max(0,...completed(r.exercise).map(s=>Number(s.weight)||0)):completed(r.exercise).length);
+    const vals=recent.map(r=>weighted?Math.max(0,...completed(r.exercise).map(s=>Number(s.weight)||0)):completed(r.exercise).length);
     const max=Math.max(1,...vals);
-    const bars=rows.map((r,i)=>'<div class="intelligence-bar-col"><b>'+ (vals[i]||0) +'</b><div class="intelligence-bar-track"><i style="height:'+Math.max(5,vals[i]/max*100)+'%"></i></div><small>'+String(r.session.date||"").slice(5)+'</small></div>').join("");
+    const bars=recent.map((r,i)=>'<div class="intelligence-bar-col"><b>'+ (vals[i]||0) +'</b><div class="intelligence-bar-track"><i style="height:'+Math.max(5,vals[i]/max*100)+'%"></i></div><small>'+String(r.session.date||"").slice(5)+'</small></div>').join("");
     const latest=rows[rows.length-1],prior=rows.length>1?rows[rows.length-2]:null;
-    const latestBest=vals[vals.length-1],priorBest=prior?vals[vals.length-2]:null;
-    let comparison=prior? (weighted?(latestBest>priorBest?"Your latest logged top weight is higher than the previous session.":latestBest<priorBest?"Your latest logged top weight is lower than the previous session.":"Your top logged weight matches the previous session."):(latestBest>priorBest?"You completed more sets than last time.":latestBest<priorBest?"You completed fewer sets than last time.":"Completed set count matches last time.")):"This is your first recorded session for this exercise.";
-    return '<div class="intelligence-chart">'+bars+'</div><p class="muted intelligence-note">'+(weighted?"Top logged weight ("+escUnit()+")":"Completed sets")+' · '+rows.length+' recent sessions</p><div class="intelligence-comparison"><b>SESSION COMPARISON</b><p>'+comparison+'</p><small>Keep technique controlled and use a comfortable load. Any change to your coach-prescribed work should be checked with your coach.</small></div>';
+    const latestBest=vals[vals.length-1],priorBest=prior?Math.max(0,...completed(prior.exercise).map(s=>weighted?(Number(s.weight)||0):1)):null;
+    const currentBest=weighted?Math.max(0,...completed(latest.exercise).map(s=>Number(s.weight)||0)):completed(latest.exercise).length;
+    let comparison=prior? (weighted?(currentBest>priorBest?"Your latest logged top weight is higher than the previous session.":currentBest<priorBest?"Your latest logged top weight is lower than the previous session.":"Your top logged weight matches the previous session."):(currentBest>priorBest?"You completed more sets than last time.":currentBest<priorBest?"You completed fewer sets than last time.":"Completed set count matches last time.")):"This is your first recorded session for this exercise.";
+    const esc=value=>String(value??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+    const timeline=rows.slice().reverse().slice(0,20).map(({session,exercise})=>{
+      const sets=completed(exercise).map((set,index)=>{
+        const quantity=Number(set.reps)>0?String(set.reps)+(set.unit==="seconds"?(set.perSide?" sec/side":" sec"):(set.perSide?" reps/side":" reps")):"quantity not logged";
+        const load=Number(set.weight)>0?String(set.weight)+" "+escUnit()+" × ":"";
+        return '<div class="intelligence-history-set"><b>SET '+(index+1)+'</b><span>'+load+esc(quantity)+'</span><small>'+(set.type==="Warm-up"?"Warm-up":"Working")+'</small></div>';
+      }).join("");
+      return '<article class="intelligence-history-entry"><div class="intelligence-history-head"><b>'+esc(session.name||"Workout")+'</b><time>'+esc(session.date||"Date not recorded")+'</time></div>'+sets+(exercise.exerciseNote?'<p class="intelligence-history-note">'+esc(exercise.exerciseNote)+'</p>':"")+'</article>';
+    }).join("");
+    return '<div class="intelligence-chart">'+bars+'</div><p class="muted intelligence-note">'+(weighted?"Top logged weight ("+escUnit()+")":"Completed sets")+' · '+recent.length+' recent sessions</p><div class="intelligence-comparison"><b>SESSION COMPARISON</b><p>'+comparison+'</p><small>Keep technique controlled and use a comfortable load. Any change to your coach-prescribed work should be checked with your coach.</small></div><div class="intelligence-history"><div class="intelligence-history-title"><b>SESSION-BY-SESSION HISTORY</b><span>'+rows.length+' SESSIONS</span></div>'+timeline+(rows.length>20?'<p class="muted intelligence-note">Showing the 20 most recent sessions.</p>':"")+'</div>';
   }
   function escUnit(){return db.profile?.unit||"kg"}
   function renderPanel(){
