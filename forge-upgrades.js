@@ -27,7 +27,7 @@
   const completed=exercises.reduce((count,entry)=>count+(entry.sets||[]).filter(set=>set.done).length,0);
   const extras=[session.date||"Date not recorded",exercises.length+" exercises",completed+" completed sets"];
   if(session.ended&&session.started)extras.push(durationLabel(session.started,session.ended));
-  return '<article class="item-card forge-history-card"><div><h3>'+escapeText(session.name||"Workout")+'</h3><p>'+extras.map(escapeText).join(" · ")+'</p>'+(session.feedback?'<small class="muted">FELT: '+escapeText(session.feedback)+'</small>':"")+'</div><button class="mini-btn" data-session="'+escapeText(session.id)+'">VIEW</button></article>';
+  return '<article class="item-card forge-history-card"><div><h3>'+escapeText(session.name||"Workout")+'</h3><p>'+extras.map(escapeText).join(" · ")+'</p>'+(Number.isFinite(Number(session.intensity))&&session.intensity!==null?'<small class="muted">INTENSITY: '+Number(session.intensity)+'/10</small>':(session.feedback?'<small class="muted">FELT: '+escapeText(session.feedback)+'</small>':""))+'</div><button class="mini-btn" data-session="'+escapeText(session.id)+'">VIEW</button></article>';
  };
  openSavedSession=function(sessionId){
   const session=allSessions().find(item=>item.id===sessionId);
@@ -50,7 +50,7 @@
     (entry.exerciseNote?'<div class="forge-history-note"><b>SESSION EXERCISE NOTE</b><p>'+escapeText(entry.exerciseNote)+'</p></div>':"")+setHTML+'</section>';
   }).join("");
   const sessionNotes=session.notes?'<section class="forge-history-note"><b>SESSION NOTES</b><p>'+escapeText(session.notes)+'</p></section>':"";
-  const feedback=session.feedback?'<div class="forge-history-meta"><span>SESSION FEEDBACK</span><b>'+escapeText(session.feedback)+'</b></div>':"";
+  const feedback=Number.isFinite(Number(session.intensity))&&session.intensity!==null?'<div class="forge-history-meta"><span>SESSION INTENSITY</span><b>'+Number(session.intensity)+' / 10</b></div>':(session.feedback?'<div class="forge-history-meta"><span>SESSION FEEDBACK</span><b>'+escapeText(session.feedback)+'</b></div>':"");
   const checks='<div class="forge-history-checks"><span>Warm-up: <b>'+(session.warmupDone?"Completed":"Not recorded")+'</b></span><span>Cool-down: <b>'+(session.cooldownDone?"Completed":"Not recorded")+'</b></span></div>';
   modal('<div class="eyebrow">SAVED WORKOUT</div><h2>'+escapeText(session.name||"Workout")+'</h2><p class="muted">'+escapeText(session.date||"Date not recorded")+' · '+escapeText(duration)+'</p>'+
    '<div class="forge-history-summary"><div><b>'+exercises.length+'</b><small>EXERCISES</small></div><div><b>'+completed+'</b><small>COMPLETED SETS</small></div><div><b>'+working+'</b><small>WORKING SETS</small></div></div>'+
