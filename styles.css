@@ -1,3 +1,4 @@
+html{touch-action:manipulation}
 :root{--bg:#090c0a;--panel:#121813;--panel2:#18221a;--line:#26332a;--green:#a3ff12;--cyan:#45d9ff;--text:#f1f5ef;--muted:#8b988d;--danger:#ff6565}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif;letter-spacing:.01em}
 button,input,select{font:inherit}button{cursor:pointer}.app-shell{max-width:620px;min-height:100dvh;margin:auto;padding-bottom:92px}.topbar{display:flex;align-items:center;justify-content:space-between;padding:20px 20px 12px;position:sticky;top:0;background:rgba(9,12,10,.94);backdrop-filter:blur(16px);z-index:5;border-bottom:1px solid rgba(163,255,18,.08)}
