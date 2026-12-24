@@ -120,6 +120,30 @@ const authForm = (mode = "signin", message = "") => {
   });
 };
 
+const passwordRecoveryView = () => {
+  render(`
+    <div class="forge-cloud-heading"><div><div class="field-label">ACCOUNT RECOVERY</div><h2>Choose a new password</h2></div></div>
+    <form id="forgePasswordRecoveryForm" novalidate>
+      <label class="field-label" for="forgeNewPassword">NEW PASSWORD</label>
+      <input class="search" id="forgeNewPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters">
+      <button class="primary full" type="submit">UPDATE PASSWORD</button>
+    </form>
+    <p class="forge-cloud-status" data-cloud-status role="status">Choose a new password for your FORGE account.</p>
+  `);
+  panel.querySelector("#forgePasswordRecoveryForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const password = panel.querySelector("#forgeNewPassword").value;
+    if (password.length < 8) return show("Use a password with at least 8 characters.", "error");
+    const button = panel.querySelector("#forgePasswordRecoveryForm button");
+    button.disabled = true;
+    const { error } = await supabase.auth.updateUser({ password });
+    button.disabled = false;
+    if (error) return show(error.message, "error");
+    show("Password updated. You can continue using FORGE.", "success");
+    if (user) accountView();
+  });
+};
+
 const accountView = () => {
   render(`
     <div class="forge-cloud-heading">
@@ -162,9 +186,7 @@ const migrationView = (localData, cloudRow) => {
       await createOrUpdateCloud(merged, cloudRow?.updated_at ?? null);
       setLocal(merged);
       resolving = false;
-      accountView();
-      show("Local and cloud workouts merged. Automatic sync is on.", "success");
-      startPolling();
+      window.location.reload();
     } catch (error) {
       button.disabled = false;
       show(error.message || "Could not merge workout data. Nothing was replaced.", "error");
@@ -331,9 +353,15 @@ async function onSignedIn(nextUser) {
       migrationView(localData, row);
       return;
     }
+    const cloudSnapshot = JSON.stringify(row.data);
+    const needsReload = JSON.stringify(localData) !== cloudSnapshot;
     setLocal(row.data);
     remoteUpdatedAt = row.updated_at;
-    lastSyncedSnapshot = JSON.stringify(row.data);
+    lastSyncedSnapshot = cloudSnapshot;
+    if (needsReload) {
+      window.location.reload();
+      return;
+    }
     accountView();
     show("Cloud workouts loaded. Automatic sync is on.", "success");
     startPolling();
@@ -370,6 +398,9 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && user) syncNow(false);
 });
 supabase.auth.onAuthStateChange((event, session) => {
+  if (event === "PASSWORD_RECOVERY") {
+    setTimeout(passwordRecoveryView, 0);
+  }
   if (event === "SIGNED_IN" && session?.user && session.user.id !== user?.id) {
     // Defer Supabase calls out of the auth callback to avoid locking the auth client.
     setTimeout(() => onSignedIn(session.user), 0);
