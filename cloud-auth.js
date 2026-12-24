@@ -171,34 +171,37 @@ const accountView = () => {
 const migrationView = (localData, cloudRow) => {
   const localCount = localData?.sessions?.length || 0;
   const cloudCount = cloudRow?.data?.sessions?.length || 0;
+  const localActive = localData?.active || null;
+  const cloudActive = cloudRow?.data?.active || null;
+  const activeConflict = !!(localActive && cloudActive && localActive.id !== cloudActive.id);
   resolving = true;
   render(`
     <div class="forge-cloud-heading"><div><div class="field-label">FIRST SYNC</div><h2>Choose your workout data</h2></div><span class="forge-cloud-state">ACTION NEEDED</span></div>
     <p class="muted">This device has ${localCount} completed workouts. Your cloud account has ${cloudCount}. Nothing will be overwritten until you choose.</p>
-    <div class="forge-cloud-choice">
-      <b>Merge both</b><p>Keep workouts and routines from this device and the cloud. Matching record IDs use the cloud copy.</p>
-      <button class="primary full" id="forgeMergeData" type="button">MERGE WORKOUTS</button>
-    </div>
+    ${activeConflict ? '<div class="forge-cloud-choice"><b>Two workouts are currently in progress</b><p>Choose which in-progress workout to keep. Completed workouts and routines from both copies will still be merged.</p><button class="primary full" id="forgeMergeKeepLocal" type="button">MERGE + KEEP THIS DEVICE’S ACTIVE WORKOUT</button><button class="secondary full" id="forgeMergeKeepCloud" type="button">MERGE + KEEP CLOUD ACTIVE WORKOUT</button></div>' : '<div class="forge-cloud-choice"><b>Merge both</b><p>Keep workouts and routines from this device and the cloud. Matching record IDs use the cloud copy. Any in-progress workout on this device is preserved when the cloud has none.</p><button class="primary full" id="forgeMergeData" type="button">MERGE WORKOUTS</button></div>'}
     <div class="forge-cloud-choice">
       <b>Use cloud data</b><p>Load the cloud copy on this device. Your current device data will first be backed up locally.</p>
       <button class="secondary full" id="forgeUseCloud" type="button">USE CLOUD DATA</button>
     </div>
     <p class="forge-cloud-status" data-cloud-status role="status">You can export a backup from Profile before continuing if you want an extra copy.</p>
   `);
-  panel.querySelector("#forgeMergeData").onclick = async () => {
-    const button = panel.querySelector("#forgeMergeData");
-    button.disabled = true;
-    const merged = mergeDatabases(localData, cloudRow?.data);
+  const performMerge = async activeSource => {
+    const buttons = [...panel.querySelectorAll("button")];
+    buttons.forEach(button => button.disabled = true);
     try {
+      const merged = mergeDatabases(localData, cloudRow?.data, activeSource);
       await createOrUpdateCloud(merged, cloudRow?.updated_at ?? null);
       setLocal(merged);
       resolving = false;
       window.location.reload();
     } catch (error) {
-      button.disabled = false;
+      buttons.forEach(button => button.disabled = false);
       show(error.message || "Could not merge workout data. Nothing was replaced.", "error");
     }
   };
+  panel.querySelector("#forgeMergeData")?.addEventListener("click", () => performMerge("local"));
+  panel.querySelector("#forgeMergeKeepLocal")?.addEventListener("click", () => performMerge("local"));
+  panel.querySelector("#forgeMergeKeepCloud")?.addEventListener("click", () => performMerge("cloud"));
   panel.querySelector("#forgeUseCloud").onclick = async () => {
     if (localData) {
       try { localStorage.setItem(BACKUP_PREFIX + user.id, JSON.stringify({ savedAt: new Date().toISOString(), data: localData })); }
@@ -215,7 +218,6 @@ const migrationView = (localData, cloudRow) => {
     window.location.reload();
   };
 };
-
 function mergeById(primary, secondary) {
   const result = [];
   const seen = new Set();
@@ -227,7 +229,7 @@ function mergeById(primary, secondary) {
   }
   return result;
 }
-function mergeDatabases(localData, cloudData) {
+function mergeDatabases(localData, cloudData, activeSource = "local") {
   if (!localData) return cloudData || {};
   if (!cloudData) return localData;
   const merged = { ...localData, ...cloudData };
@@ -237,6 +239,11 @@ function mergeDatabases(localData, cloudData) {
   merged.favourites = [...new Set([...(cloudData.favourites || []), ...(localData.favourites || [])])];
   merged.profile = { ...(localData.profile || {}), ...(cloudData.profile || {}) };
   merged.coachProgram = { ...(localData.coachProgram || {}), ...(cloudData.coachProgram || {}) };
+  const localActive = localData.active || null;
+  const cloudActive = cloudData.active || null;
+  merged.active = localActive && cloudActive
+    ? (activeSource === "cloud" ? cloudActive : localActive)
+    : (localActive || cloudActive);
   return merged;
 }
 
