@@ -78,6 +78,7 @@
 
       <section class="page" id="profilePage">
         <div class="eyebrow">PREFERENCES</div><h1>Your <span>profile</span></h1>
+        <div class="panel forge-cloud-panel" id="forgeCloudPanel" aria-live="polite"><div class="field-label">FORGE ACCOUNT</div><p class="muted">Loading account options…</p></div>
         <div class="panel">
           <label class="field-label" for="userName">DISPLAY NAME</label><input id="userName" class="search" maxlength="30" placeholder="Your name">
           <label class="field-label" for="unitSelect">WEIGHT UNIT</label><select id="unitSelect" class="search"><option value="kg">Kilograms (kg)</option><option value="lb">Pounds (lb)</option></select>
@@ -92,7 +93,7 @@
           <label class="secondary full import-label">↑ IMPORT BACKUP<input type="file" id="importFile" accept=".json,application/json" hidden></label>
           <button class="danger full" id="resetBtn">RESET ALL APP DATA</button>
         </div>
-        <p class="tiny muted">FORGE · BUILD 29.7 · PRIVATE BY DESIGN</p>
+        <p class="tiny muted">FORGE · BUILD 30.0 · PRIVATE BY DESIGN</p>
       </section>
     </main>
 
@@ -126,5 +127,6 @@
   <script src="circuit-mode.js"></script>
   <script src="forge-upgrades.js"></script>
   <script src="forge-grouping.js"></script>
+  <script type="module" src="cloud-auth.js"></script>
 </body>
 </html>
