@@ -21,6 +21,7 @@ let busy = false;
 let resolving = false;
 let lastMessage = "";
 let suppressLocalEvents = false;
+let passwordRecoveryActive = false;
 
 const readLocal = () => {
   try {
@@ -139,6 +140,7 @@ const passwordRecoveryView = () => {
     const { error } = await supabase.auth.updateUser({ password });
     button.disabled = false;
     if (error) return show(error.message, "error");
+    passwordRecoveryActive = false;
     show("Password updated. You can continue using FORGE.", "success");
     if (user) accountView();
   });
@@ -301,6 +303,8 @@ async function syncNow(manual = false) {
       }
       setLocal(row.data);
       remoteUpdatedAt = row.updated_at;
+      window.location.reload();
+      return;
     } else if (current !== lastSyncedSnapshot) {
       await createOrUpdateCloud(localData, row.updated_at);
     } else {
@@ -399,9 +403,10 @@ document.addEventListener("visibilitychange", () => {
 });
 supabase.auth.onAuthStateChange((event, session) => {
   if (event === "PASSWORD_RECOVERY") {
+    passwordRecoveryActive = true;
     setTimeout(passwordRecoveryView, 0);
   }
-  if (event === "SIGNED_IN" && session?.user && session.user.id !== user?.id) {
+  if (!passwordRecoveryActive && event === "SIGNED_IN" && session?.user && session.user.id !== user?.id) {
     // Defer Supabase calls out of the auth callback to avoid locking the auth client.
     setTimeout(() => onSignedIn(session.user), 0);
   }
