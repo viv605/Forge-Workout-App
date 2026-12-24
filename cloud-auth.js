@@ -155,13 +155,20 @@ const migrationView = (localData, cloudRow) => {
     <p class="forge-cloud-status" data-cloud-status role="status">You can export a backup from Profile before continuing if you want an extra copy.</p>
   `);
   panel.querySelector("#forgeMergeData").onclick = async () => {
+    const button = panel.querySelector("#forgeMergeData");
+    button.disabled = true;
     const merged = mergeDatabases(localData, cloudRow?.data);
-    setLocal(merged);
-    await createOrUpdateCloud(merged, cloudRow?.updated_at ?? null);
-    resolving = false;
-    accountView();
-    show("Local and cloud workouts merged. Automatic sync is on.", "success");
-    startPolling();
+    try {
+      await createOrUpdateCloud(merged, cloudRow?.updated_at ?? null);
+      setLocal(merged);
+      resolving = false;
+      accountView();
+      show("Local and cloud workouts merged. Automatic sync is on.", "success");
+      startPolling();
+    } catch (error) {
+      button.disabled = false;
+      show(error.message || "Could not merge workout data. Nothing was replaced.", "error");
+    }
   };
   panel.querySelector("#forgeUseCloud").onclick = async () => {
     if (localData) {
@@ -311,9 +318,8 @@ async function onSignedIn(nextUser) {
         migrationView(localData, null);
       } else {
         const empty = localData || {};
+        setLocal(empty);
         await createOrUpdateCloud(empty, null);
-        remoteUpdatedAt = null;
-        lastSyncedSnapshot = JSON.stringify(empty);
         accountView();
         show("Account connected. Your workouts will sync automatically.", "success");
         startPolling();
