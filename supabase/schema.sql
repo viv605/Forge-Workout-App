@@ -25,7 +25,10 @@ create policy "Users can insert their own FORGE data"
   on public.forge_user_data
   for insert
   to authenticated
-  with check ((select auth.uid()) = user_id);
+  with check (
+    (select auth.uid()) = user_id
+    and ((select auth.jwt()) ->> 'client_id') is null
+  );
 
 -- Users may update only their own row and cannot change its owner.
 drop policy if exists "Users can update their own FORGE data" on public.forge_user_data;
