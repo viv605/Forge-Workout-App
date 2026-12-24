@@ -104,7 +104,7 @@ Deno.serve(
           async () => {
             const { data, updatedAt } = await loadForgeData(supabase);
             const exercises = Array.isArray(data?.exercises) ? data.exercises : [];
-            const names = new Map(exercises.map(exercise => [String(exercise.id), String(exercise.name || "Exercise")]));
+            const names = new Map<string, string>(exercises.map(exercise => [String(exercise.id), String(exercise.name || "Exercise")] as [string, string]));
             const routines = (Array.isArray(data?.routines) ? data.routines : []).map(routine => ({
               id: routine.id,
               name: routine.name,
@@ -127,7 +127,7 @@ Deno.serve(
           },
           async () => {
             const { data, updatedAt } = await loadForgeData(supabase);
-            const routines = new Map((Array.isArray(data?.routines) ? data.routines : []).map(routine => [String(routine.id), String(routine.name || "Workout")]));
+            const routines = new Map<string, string>((Array.isArray(data?.routines) ? data.routines : []).map(routine => [String(routine.id), String(routine.name || "Workout")] as [string, string]));
             const schedule = (Array.isArray(data?.schedule) ? data.schedule : []).map(item => ({
               date: item.date,
               routine: routines.get(String(item.routineId)) || "Unknown routine",
