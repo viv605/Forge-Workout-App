@@ -58,3 +58,21 @@ The browser app contains only the project URL and publishable key. The publishab
 ### Current scope and remaining work
 
 This is the first client integration, not a production launch. It still needs browser/device testing, two-account isolation tests, email-confirmation testing, multi-device conflict testing, and a review of account deletion and recovery. ChatGPT workout-history access is a separate authenticated read-only integration and is not included in this build.
+
+
+### ChatGPT read-only connection (OAuth / MCP foundation)
+
+The repository also contains a consent page at `/oauth/consent.html` and an authenticated MCP Edge Function at `supabase/functions/forge-mcp/index.ts`.
+
+The MCP server exposes read-only tools for workout summaries, workout history, saved routines, and training schedules. It uses Supabase's OAuth protected-resource middleware and a user-scoped Supabase client, so each request is limited by the signed-in user's RLS policies. It does not expose write tools or the service-role key.
+
+The database policies intentionally allow direct FORGE user sessions to insert/update their own snapshot, while OAuth client tokens (identified by the JWT `client_id` claim) can only read their own row. This makes ChatGPT-style OAuth access read-only at the database layer as well as at the MCP tool layer.
+
+Before this can be connected:
+1. In Supabase Authentication > URL Configuration, set the Site URL to `https://viv605.github.io/forge-workout-app/` and allow the consent redirect `https://viv605.github.io/forge-workout-app/oauth/consent.html`.
+2. In Authentication > OAuth Server, enable OAuth 2.1 and dynamic client registration, and set the authorization path to `/oauth/consent.html`.
+3. Confirm the project's JWT signing key uses ES256 or RS256, as required by the Supabase MCP authentication middleware.
+4. Deploy the `forge-mcp` Edge Function with gateway JWT verification disabled so the OAuth discovery challenge can be returned; the function's Supabase middleware validates user tokens itself.
+5. Connect the deployed function URL to ChatGPT as a custom MCP server and complete the OAuth consent flow.
+
+OAuth 2.1 server is currently a Supabase beta feature. No ChatGPT connection is active until the dashboard configuration, function deployment, and user-authorised connection are completed.
