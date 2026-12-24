@@ -108,10 +108,9 @@ Deno.serve(
             const routines = (Array.isArray(data?.routines) ? data.routines : []).map(routine => ({
               id: routine.id,
               name: routine.name,
-              exercises: (Array.isArray(routine.exercises) ? routine.exercises as Array<Record<string, unknown>> : []).map(entry => ({
-                exercise: names.get(String(entry.exerciseId)) || "Unknown exercise",
-                sets: entry.sets,
-              })),
+              exercises: (Array.isArray(routine.exercises) ? routine.exercises : []).map(exerciseId =>
+                names.get(String(exerciseId)) || "Unknown exercise"
+              ),
             }));
             return textResult({ routines, updatedAt });
           }
