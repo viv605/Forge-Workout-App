@@ -22,6 +22,9 @@ let resolving = false;
 let lastMessage = "";
 let suppressLocalEvents = false;
 let passwordRecoveryActive = false;
+// Prevent the auth event and the form submit handler from running first-sync twice.
+let onboardingUserId = null;
+let initializedUserId = null;
 
 const readLocal = () => {
   try {
@@ -335,7 +338,9 @@ function startPolling() {
   }, 25000);
 }
 async function onSignedIn(nextUser) {
+  if (initializedUserId === nextUser.id || onboardingUserId === nextUser.id) return;
   user = nextUser;
+  onboardingUserId = nextUser.id;
   const localData = readLocal();
   accountView();
   show("Checking your cloud workout history…");
@@ -344,6 +349,7 @@ async function onSignedIn(nextUser) {
     if (!row) {
       if (hasWorkoutData(localData)) {
         migrationView(localData, null);
+        initializedUserId = nextUser.id;
       } else {
         const empty = localData || {};
         setLocal(empty);
@@ -351,12 +357,14 @@ async function onSignedIn(nextUser) {
         accountView();
         show("Account connected. Your workouts will sync automatically.", "success");
         startPolling();
+        initializedUserId = nextUser.id;
       }
       return;
     }
     remoteUpdatedAt = row.updated_at;
     if (localData && JSON.stringify(localData) !== JSON.stringify(row.data)) {
       migrationView(localData, row);
+      initializedUserId = nextUser.id;
       return;
     }
     const cloudSnapshot = JSON.stringify(row.data);
@@ -371,9 +379,12 @@ async function onSignedIn(nextUser) {
     accountView();
     show("Cloud workouts loaded. Automatic sync is on.", "success");
     startPolling();
+    initializedUserId = nextUser.id;
   } catch (error) {
     accountView();
     show("Could not load cloud data: " + (error.message || "connection error") + ". Your local workouts are unchanged.", "error");
+  } finally {
+    if (onboardingUserId === nextUser.id) onboardingUserId = null;
   }
 }
 async function signOut() {
@@ -386,6 +397,7 @@ async function signOut() {
   if (error) return show(error.message, "error");
   if (pollTimer) clearInterval(pollTimer);
   user = null; remoteUpdatedAt = null; lastSyncedSnapshot = null;
+  initializedUserId = null; onboardingUserId = null;
   // Prevent the next person using this browser from seeing the previous account's data.
   localStorage.removeItem(STORAGE_KEY);
   location.reload();
