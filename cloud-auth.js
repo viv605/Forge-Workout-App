@@ -141,8 +141,10 @@ const passwordRecoveryView = () => {
     button.disabled = false;
     if (error) return show(error.message, "error");
     passwordRecoveryActive = false;
-    show("Password updated. You can continue using FORGE.", "success");
-    if (user) accountView();
+    const { data: { session } } = await supabase.auth.getSession();
+    const activeUser = user || session?.user;
+    if (activeUser) await onSignedIn(activeUser);
+    else show("Password updated. You can continue using FORGE.", "success");
   });
 };
 
@@ -404,7 +406,11 @@ document.addEventListener("visibilitychange", () => {
 supabase.auth.onAuthStateChange((event, session) => {
   if (event === "PASSWORD_RECOVERY") {
     passwordRecoveryActive = true;
-    setTimeout(passwordRecoveryView, 0);
+    setTimeout(async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      user = session?.user || null;
+      passwordRecoveryView();
+    }, 0);
   }
   if (!passwordRecoveryActive && event === "SIGNED_IN" && session?.user && session.user.id !== user?.id) {
     // Defer Supabase calls out of the auth callback to avoid locking the auth client.
