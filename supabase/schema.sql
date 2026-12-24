@@ -33,8 +33,14 @@ create policy "Users can update their own FORGE data"
   on public.forge_user_data
   for update
   to authenticated
-  using ((select auth.uid()) = user_id)
-  with check ((select auth.uid()) = user_id);
+  using (
+    (select auth.uid()) = user_id
+    and ((select auth.jwt()) ->> 'client_id') is null
+  )
+  with check (
+    (select auth.uid()) = user_id
+    and ((select auth.jwt()) ->> 'client_id') is null
+  );
 
 -- No delete policy is intentionally provided. Account deletion / data deletion
 -- will be handled through a verified, explicit account-management flow.
