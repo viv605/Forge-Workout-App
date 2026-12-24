@@ -349,7 +349,7 @@ async function onSignedIn(nextUser) {
       return;
     }
     remoteUpdatedAt = row.updated_at;
-    if (hasWorkoutData(localData) && JSON.stringify(localData) !== JSON.stringify(row.data)) {
+    if (localData && JSON.stringify(localData) !== JSON.stringify(row.data)) {
       migrationView(localData, row);
       return;
     }
