@@ -6,7 +6,7 @@ This directory contains the first secure backend foundation for optional FORGE a
 
 - Supabase Auth manages email/password credentials. FORGE never stores or logs passwords.
 - `public.forge_user_data` stores one JSON snapshot per authenticated user.
-- Row Level Security (RLS) restricts reads and writes to `auth.uid() = user_id`.
+- Row Level Security (RLS) restricts reads to the signed-in user's own row. Direct FORGE user sessions may insert/update their own snapshot; OAuth client tokens carrying a `client_id` claim are read-only.
 - The browser may use only the Supabase project URL and publishable/anon key. Never put a service-role key in client code, GitHub, or ChatGPT.
 - Existing localStorage remains the source of truth until cloud migration and conflict handling have been explicitly tested.
 
@@ -32,7 +32,7 @@ The app integration must be reviewed and tested for:
 
 ## ChatGPT access is a separate integration
 
-Cloud storage does not automatically grant ChatGPT access. A separate authenticated, read-only API / connector must be designed and authorised. It must identify the signed-in user, return only that user's permitted training data, and never use a service-role key in the client. Do not create a public unauthenticated workout endpoint.
+Cloud storage does not automatically grant ChatGPT access. A separate authenticated, read-only MCP connector is being built in the app integration PR. Supabase OAuth 2.1 issues user-scoped tokens; the MCP server must use the caller-scoped Supabase client and RLS. The schema prevents OAuth tokens from inserting or updating workout snapshots, even if a future tool is accidentally given a write operation. Never use a service-role key in the connector or expose an unauthenticated workout endpoint.
 
 ## Current status
 
