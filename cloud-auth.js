@@ -430,6 +430,10 @@ supabase.auth.onAuthStateChange((event, session) => {
   }
   if (event === "SIGNED_OUT") {
     user = null;
+    initializedUserId = null;
+    onboardingUserId = null;
+    remoteUpdatedAt = null;
+    lastSyncedSnapshot = null;
     if (pollTimer) clearInterval(pollTimer);
   }
 });
