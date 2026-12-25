@@ -1,0 +1,30 @@
+:root{color-scheme:dark;--bg:#090c0a;--panel:#121813;--line:#26332a;--green:#a3ff12;--text:#f1f5ef;--muted:#8b988d;--danger:#ff8585}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0%,rgba(163,255,18,.08),transparent 42%),var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display",sans-serif}
+button,input{font:inherit}
+.consent-shell{width:min(100% - 28px,520px);margin:0 auto;padding:48px 0 28px}
+.consent-brand{font-size:24px;font-weight:900;letter-spacing:.14em;margin:0 0 22px}
+.consent-brand span{color:var(--green)}
+.consent-card{padding:22px 18px;background:var(--panel);border:1px solid #34452e;border-radius:20px;box-shadow:0 12px 45px rgba(0,0,0,.3)}
+.eyebrow,.field-label{font-size:9px;font-weight:900;letter-spacing:.16em;color:var(--green)}
+h1{font-size:25px;line-height:1.15;margin:10px 0 12px}
+h2{font-size:16px;margin:0 0 10px}
+.muted{font-size:12px;line-height:1.55;color:var(--muted)}
+.field-label{display:block;margin:14px 0 6px}
+input{width:100%;min-height:46px;padding:12px;background:#090d0a;border:1px solid var(--line);border-radius:10px;color:var(--text);font-size:16px}
+button{width:100%;min-height:46px;margin-top:10px;padding:12px;border-radius:11px;border:1px solid #536e37;background:var(--green);color:#10160c;font-size:10px;font-weight:900;letter-spacing:.09em}
+button.secondary{background:#18221a;color:var(--green);border-color:#34452e}
+button:disabled{opacity:.55}
+.request-details{margin:16px 0;padding:13px;background:#0c120d;border:1px solid var(--line);border-radius:12px}
+.detail-row{padding:9px 0;border-bottom:1px solid var(--line)}
+.detail-row:last-child{border-bottom:0}
+.detail-row small{display:block;font-size:8px;letter-spacing:.12em;color:var(--muted);margin-bottom:5px}
+.detail-row b,.detail-row span{display:block;font-size:11px;line-height:1.45;overflow-wrap:anywhere}
+.permissions{margin:14px 0;padding:13px;border:1px solid #496d2f;border-radius:12px;background:#142016}
+.permissions b{font-size:11px;color:var(--green)}
+.permissions p{font-size:11px;line-height:1.5;color:var(--muted);margin:7px 0 0}
+.consent-warning{font-size:10px;line-height:1.5;color:var(--muted);margin:12px 0}
+.status{min-height:18px;font-size:10px;line-height:1.5;color:var(--muted);margin:13px 0 0;overflow-wrap:anywhere}
+.status.error{color:var(--danger)}
+.status.success{color:var(--green)}
+.consent-foot{font-size:9px;line-height:1.5;color:var(--muted);text-align:center;margin:16px 8px}

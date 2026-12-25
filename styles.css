@@ -640,3 +640,26 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .session-intensity-scale span{font-size:8px;color:var(--muted)}
 .session-intensity>small{display:block;font-size:9px;line-height:1.45}
 @media(max-width:360px){.session-intensity-scale span{font-size:7px}}
+
+
+/* Build 30.0 — account and cloud-sync panel */
+.forge-cloud-panel{margin:0 0 18px;padding:15px}
+.forge-cloud-heading{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.forge-cloud-heading h2{font-size:18px;margin:0}
+.forge-cloud-state{flex:0 0 auto;border:1px solid #536e37;border-radius:20px;padding:6px 8px;color:var(--muted);font-size:7px;font-weight:900;letter-spacing:.1em}
+.forge-cloud-state.is-connected{color:var(--green);border-color:#496d2f;background:#182416}
+.forge-cloud-email{font-size:13px;font-weight:750;overflow-wrap:anywhere;margin:12px 0 5px}
+.forge-cloud-actions{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:7px}
+.forge-cloud-status{min-height:18px;font-size:10px;line-height:1.45;color:var(--muted);margin:12px 0 0;overflow-wrap:anywhere}
+.forge-cloud-status[data-type="error"]{color:#ff8585}
+.forge-cloud-status[data-type="success"]{color:var(--green)}
+.forge-cloud-sync-row{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:14px 0;padding:11px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line);font-size:11px}
+.forge-cloud-sync-row span{color:var(--muted)}
+.forge-cloud-sync-row b{font-size:9px;color:var(--green);letter-spacing:.08em}
+.forge-cloud-signout{display:block;margin:12px auto 0;color:#ff8585}
+.forge-cloud-choice{margin:13px 0;padding:12px;background:#0d130e;border:1px solid var(--line);border-radius:12px}
+.forge-cloud-choice>b{font-size:12px}
+.forge-cloud-choice p{font-size:10px;line-height:1.45;color:var(--muted);margin:6px 0}
+.forge-cloud-panel form{margin-top:12px}
+.forge-cloud-panel .search{margin:5px 0 9px}
+.forge-cloud-panel button:disabled{opacity:.55;cursor:wait}
