@@ -9,7 +9,7 @@
  const equipmentOptions=["Bodyweight","Dumbbell","Barbell","Machine","Cable","Resistance band","Bench","Other"];
  let muscleFilter="all",equipmentFilter="all",favouritesOnly=false;
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
- function persist(){try{localStorage.setItem("forge-local-v1",JSON.stringify(db));}catch(e){toast("Could not save FORGE data");}}
+ function persist(){try{forgeStore.write(JSON.stringify(db));}catch(e){toast("Could not save FORGE data");}}
  function favourites(){return db.favourites||(db.favourites=[]);}
  function toggleFavourite(exerciseId){
   const list=favourites(),index=list.indexOf(exerciseId);

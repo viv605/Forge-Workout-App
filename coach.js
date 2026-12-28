@@ -96,6 +96,12 @@
       const summary=document.createElement("div");summary.className="modal";
       summary.innerHTML='<div class="eyebrow">SESSION COMPLETE</div><h2>'+s.name.replace(/[&<>]/g,"")+'</h2><div class="stats-grid"><div class="stat-card"><div class="stat-label">DURATION</div><strong>'+duration+'</strong><small>minutes</small></div><div class="stat-card"><div class="stat-label">COMPLETED SETS</div><strong>'+completed+'</strong><small>sets</small></div><div class="stat-card"><div class="stat-label">EXERCISES</div><strong>'+s.exercises.length+'</strong><small>logged</small></div><div class="stat-card"><div class="stat-label">NEW BESTS</div><strong>'+records.length+'</strong><small>personal records</small></div></div>'+
         (records.length?'<div class="panel"><b>PERSONAL RECORDS</b>'+records.map(r=>'<p class="muted">'+r.name.replace(/[&<>]/g,"")+' — '+(r.weight>0?r.weight+db.profile.unit+' · ':'Bodyweight · ')+r.quantity+' '+(r.unit==='seconds'?(r.perSide?'sec/side':'sec'):(r.perSide?'reps/side':'reps'))+'</p>').join("")+'</div>':'')+'<button class="primary full" id="closeWorkoutSummary">DONE</button>';
+      const syncNote=document.createElement("p");
+      syncNote.className="forge-sync-note";syncNote.dataset.syncNote="";
+      syncNote.setAttribute("role","status");
+      syncNote.textContent=$("#homeSync").textContent;
+      syncNote.dataset.state=$("#homeSync").dataset.state||"";
+      summary.querySelector("#closeWorkoutSummary").before(syncNote);
       $("#modalContent").appendChild(summary);$("#modalBackdrop").classList.remove("hidden");$("#closeWorkoutSummary").onclick=closeModal;
     };
   };

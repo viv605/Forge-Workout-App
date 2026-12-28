@@ -663,3 +663,9 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .forge-cloud-panel form{margin-top:12px}
 .forge-cloud-panel .search{margin:5px 0 9px}
 .forge-cloud-panel button:disabled{opacity:.55;cursor:wait}
+
+.forge-sync-note{display:block;width:100%;background:none;border:0;text-align:left;font-size:12px;font-weight:650;line-height:1.4;color:var(--muted);padding:12px 2px}
+.forge-sync-note[data-state="ok"]{color:var(--green)}
+.forge-sync-note[data-state="review"],.forge-sync-note[data-state="waiting"]{color:#f9ce78}
+.forge-sync-note[data-state="error"],#forgeSyncLabel[data-state="error"]{color:#ff9393}
+.forge-cloud-choice button+button{margin-top:9px}

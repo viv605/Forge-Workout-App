@@ -116,8 +116,32 @@ function normalizeDatabase(data){
  };
 }
 function load(){try{const stored=JSON.parse(localStorage.getItem(KEY));return stored?normalizeDatabase(stored):fresh()}catch{return fresh()}}
+// One route for every workout write, including offline edits and restores.
+// Reject a stale tab before it can overwrite the active tab's newer snapshot.
+const forgeStore=(()=>{
+ let previous, blocked=false;
+ try{
+  previous=localStorage.getItem(KEY);
+  if(previous!==null){
+   const data=JSON.parse(previous);
+   blocked=!Array.isArray(data?.sessions)||!Array.isArray(data?.exercises);
+  }
+ }catch{blocked=true;}
+ function current(){return !blocked && localStorage.getItem(KEY)===previous;}
+ function write(value,notify=true){
+  if(!current()){
+   toast(blocked?"Cannot read device data. The existing copy has been preserved.":"Workout data changed elsewhere. Reopen FORGE before editing.");
+   throw Error("Device data changed. Reopen FORGE to load the latest copy.");
+  }
+  if(value===null)localStorage.removeItem(KEY);
+  else localStorage.setItem(KEY,value);
+  previous=value;
+  if(notify)window.dispatchEvent(new Event("forge-save"));
+ }
+ return {current,write,canReset:false};
+})();
 let db=load();
-function save(){localStorage.setItem(KEY,JSON.stringify(db));render()}
+function save(){forgeStore.write(JSON.stringify(db));render()}
 function id(){return crypto.randomUUID?crypto.randomUUID():"id"+Date.now()+Math.random()}
 function dateKey(d=new Date()){let x=new Date(d.getFullYear(),d.getMonth(),d.getDate());return `${x.getFullYear()}-${String(x.getMonth()+1).padStart(2,"0")}-${String(x.getDate()).padStart(2,"0")}`}
 function toast(msg){let t=$("#toast");t.textContent=msg;t.classList.add("show");setTimeout(()=>t.classList.remove("show"),1800)}
@@ -126,6 +150,11 @@ function go(tab){$$(".page").forEach(p=>p.classList.toggle("active",p.id===tab+"
 $$(".tab").forEach(b=>b.addEventListener("click",()=>go(b.dataset.tab)));
 $$("[data-go]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
 $("#profileBtn").onclick=()=>go("profile");
+$("#homeSync").onclick=()=>go("profile");
+function setSyncNote(text,state){
+ $$("[data-sync-note]").forEach(note=>{note.textContent=text;note.dataset.state=state;});
+}
+if(navigator.onLine===false)setSyncNote("Offline · Saved on this device","waiting");
 function weekDates(){let now=new Date(),day=(now.getDay()+6)%7,m=new Date(now);m.setDate(now.getDate()-day);return Array.from({length:7},(_,i)=>{let d=new Date(m);d.setDate(m.getDate()+i);return d})}
 function weekHTML(){let dates=weekDates();return dates.map(d=>{let k=dateKey(d),done=db.sessions.some(s=>s.date===k);return `<div class="day ${done?"done":""} ${k===dateKey()?"today":""}">${d.toLocaleDateString(undefined,{weekday:"short"})}<b>${d.getDate()}</b>${done?"●":""}</div>`}).join("")}
 function render(){
@@ -213,7 +242,7 @@ function openSessionExercisePicker(){
     if(current.exercises.some(item=>item.exerciseId===exercise.id)){toast("That exercise is already in this workout");return;}
     const entry={exerciseId:exercise.id,sets:[{weight:"",reps:"",target:"",unit:"reps",perSide:false,note:"",done:false,type:"Working"}]};
     current.exercises.push(entry);
-    try{localStorage.setItem(KEY,JSON.stringify(db));}
+    try{forgeStore.write(JSON.stringify(db));}
     catch(error){current.exercises.pop();toast("Could not save the exercise. Check device storage.");return;}
     toast(exercise.name+" added");
     renderSessionModal(sessionScrollTop);
@@ -256,7 +285,7 @@ function openChangeExercisePicker(exerciseIndex){
    if(current.exercises.some((item,index)=>index!==exerciseIndex&&item.exerciseId===replacement.id)){toast("That exercise is already in this workout");return;}
    const previousId=current.exercises[exerciseIndex].exerciseId;
    current.exercises[exerciseIndex].exerciseId=replacement.id;
-   try{localStorage.setItem(KEY,JSON.stringify(db));}
+   try{forgeStore.write(JSON.stringify(db));}
    catch(error){current.exercises[exerciseIndex].exerciseId=previousId;toast("Could not save the change. Check device storage.");return;}
    toast("Exercise changed to "+replacement.name);
    renderSessionModal(sessionScrollTop);
@@ -272,7 +301,7 @@ function renderSessionModal(restoreScrollTop){let s=db.active;if(!s)return;const
  $("#finishSession").onclick=async()=>{let sets=s.exercises.reduce((n,e)=>n+e.sets.filter(x=>x.done).length,0);if(!sets&&!await window.forgeConfirm("You have not marked any sets as complete. Do you still want to save this workout?",{title:"Finish without completed sets?",confirmLabel:"FINISH ANYWAY"}))return;db.sessions.push({id:s.id,name:s.name,date:dateKey(),started:s.started,ended:Date.now(),feedback:s.feedback||"",intensity:Number.isFinite(Number(s.intensity))&&s.intensity!==null?Number(s.intensity):null,notes:s.notes||"",warmupDone:!!s.warmupDone,cooldownDone:!!s.cooldownDone,exercises:JSON.parse(JSON.stringify(s.exercises))});db.active=null;save();closeModal();toast("Workout saved. Great work!")};
  $("#cancelSession").onclick=async()=>{if(await window.forgeConfirm("This session and its unsaved entries will be discarded. This cannot be undone.",{title:"Cancel this workout?",confirmLabel:"DISCARD WORKOUT",danger:true})){db.active=null;save();closeModal()}};
 }
-function persistActive(){localStorage.setItem(KEY,JSON.stringify(db))}
+function persistActive(){forgeStore.write(JSON.stringify(db))}
 function previousFor(exid){let old=[...db.sessions].reverse().flatMap(s=>s.exercises).find(e=>e.exerciseId===exid);if(!old)return"No previous record";let done=old.sets.filter(x=>x.done);return done.length?done.map(x=>`${x.weight||0}${db.profile.unit} × ${x.reps||0}`).join(", "):"No completed sets"}
 let timerInterval=null;
 function startRestTimer(){
@@ -352,7 +381,7 @@ if("serviceWorker"in navigator&&location.protocol.startsWith("http")){
   if(warmup)db.active.warmupDone=warmup.checked;
   if(cooldown)db.active.cooldownDone=cooldown.checked;
   document.querySelectorAll(".exercise-session-note textarea").forEach((input,index)=>{const entry=db.active?.exercises?.[index];if(entry)entry.exerciseNote=input.value;});
-  try{localStorage.setItem(KEY,JSON.stringify(db));return true;}catch(error){return false;}
+  try{forgeStore.write(JSON.stringify(db));return true;}catch(error){return false;}
  }
  function showUpdateNotice(){
   if($("#forgeUpdateNotice"))return;

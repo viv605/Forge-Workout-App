@@ -25,7 +25,7 @@
   const names=alternatives[exercise?.name]||[];
   return names.map(name=>db.exercises.find(x=>x.name===name)).filter(Boolean);
  }
- function saveActive(){try{localStorage.setItem("forge-local-v1",JSON.stringify(db));}catch(e){toast("Could not save this change");}}
+ function saveActive(){try{forgeStore.write(JSON.stringify(db));}catch(e){toast("Could not save this change");}}
  function renderEquipmentSettings(){
   const page=$("#profilePage");if(!page)return;
   let panel=$("#equipmentSettings");
@@ -182,7 +182,7 @@
   const review={date:today(),cycle:p.cycle||0,feel:$("#programmeFeel")?.value||"",equipment:$("#programmeEquipment")?.value.trim()||"",notes:$("#programmeNotes")?.value.trim()||""};
   if(!review.feel&&!review.equipment&&!review.notes){if(showToast)toast("Add some review feedback first");return;}
   p.reviewHistory=p.reviewHistory||[];p.latestReview=review;const oldIndex=p.reviewHistory.findIndex(x=>x.cycle===review.cycle);if(oldIndex>=0)p.reviewHistory[oldIndex]=review;else p.reviewHistory.push(review);
-  try{localStorage.setItem("forge-local-v1",JSON.stringify(db));}catch(e){if(showToast)toast("Could not save programme review. Check device storage.");return false;}
+  try{forgeStore.write(JSON.stringify(db));}catch(e){if(showToast)toast("Could not save programme review. Check device storage.");return false;}
   if(showToast)toast("Programme review saved");
   return true;
  }

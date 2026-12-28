@@ -31,7 +31,7 @@ A PWA must be served from a secure HTTPS website to be installable and to use it
 Edit `index.html`, `styles.css` and `app.js`. No build step or package manager is required.
 
 
-## Cloud accounts and sync (Build 30.0)
+## Cloud accounts and sync (Build 30.1)
 
 FORGE now includes an optional email/password account panel in Profile. The app uses Supabase Auth and the public publishable key; passwords are handled by Supabase Auth and are never stored in FORGE's workout database.
 
@@ -46,19 +46,23 @@ Before enabling the account flow for users, configure the FORGE Supabase project
 
 The browser app contains only the project URL and publishable key. The publishable key is intended for browser use; the database's row-level security policies are mandatory. Never place a service-role key in this repository or browser code.
 
-### First sign-in and data handling
+### Sync and recovery
 
-- Existing local workout data is not uploaded automatically without a choice.
-- If the account has no cloud copy, the user can merge/upload the local data.
-- If both local and cloud workouts exist, the user can merge or use the cloud copy. Using cloud data first stores a local safety backup.
-- Workout sessions, routines, scheduled workouts, exercise library entries, achievements, favourites, profile preferences, and coach-program data are stored in the per-user JSON snapshot.
-- Sync uses the row's `updated_at` value as a compare-and-swap guard. If another device has changed the cloud copy while this device also has unsynced changes, FORGE pauses and asks the user which copy to keep instead of silently overwriting newer data.
-- The app checks for cloud changes when it becomes visible and periodically while open. Local changes are queued for automatic sync.
+Home and the workout summary show whether a change is saved only on this device, waiting for upload, synced, or paused. Tap the Home status to open Profile. The sync timestamp is the last confirmed cloud write. Keep using the same browser or installed app until your latest workout is confirmed.
 
-### Current scope and remaining work
+- On first sign-in, FORGE asks before uploading existing data. An empty device can load its account's cloud copy. When both copies are empty the first new workout syncs automatically.
+- If sync pauses, first use **Profile → Export backup** on the device containing the new workout. Keep the file private. Check the signed-in account and use **Recheck both copies**. Merge keeps distinct workout IDs. Choose the preferred version for matching records, settings and conflicting active workouts. A completed workout takes priority over a stale active copy.
+- **Replace** discards one entire copy, including workouts and routines. Use it only after checking both copies, for example to confirm an intentional deletion. When both copies exist, FORGE saves the latest pre-decision pair on this device. Export earlier recovery files before another decision. If storage is full, the operation stops.
+- To recover, export the relevant pre-sync copy from the account panel, then use **Profile → Import backup**. Export your current data first. Restored edits can sync to the account. Account-specific recovery files stay in browser storage and reappear in the UI when that account reconnects. Clearing site data can remove them.
+- Reset requires a confirmed signed-out, unlinked device. Sign-out checks for unsynced changes and clears the working copy. It does not erase cloud history. Avoid sharing a browser profile for sensitive workouts.
 
-This is the first client integration, not a production launch. It still needs browser/device testing, two-account isolation tests, email-confirmation testing, multi-device conflict testing, and a review of account deletion and recovery. ChatGPT workout-history access is a separate authenticated read-only integration and is not included in this build.
+### Implementation and verification
 
+Sync checks the server's updated_at revision before writing and checks local data again after network waits. Offline edits retry on reconnect, visibility changes and a foreground timer. A cold start with an unknown baseline and different data requires review. The service worker only serves preinstalled app assets. The database schema and cloud permissions are unchanged.
+
+Run `node --test tests/sync.test.mjs` with Node 22.12 or newer. The suite uses simulated storage, Supabase calls, timers and UI elements. It does not connect to production.
+
+Before release, test on a disposable account in Safari and the installed iPhone app. Start offline, log a set, reconnect, and verify the completed session from another device. Create conflicting edits on two devices and confirm that both backup files import correctly. Check account switching, email confirmation, password recovery, and upgrade from an existing cached installation. Verify that a separate account cannot read the first account's records.
 
 ### ChatGPT read-only connection (OAuth / MCP foundation)
 
