@@ -18,8 +18,8 @@ const backup = "forge-sync-recovery-v1:test";
 
 // Run the actual browser storage, validation and account code. Only the DOM,
 // timers and Supabase transport are fakes. Control the exact point of an edit.
-async function setup(local, remote, binding, signed = true, offlineBoot = false) {
-  const state = {row:row(remote), writes:[], reloads:0, attempts:0};
+async function setup(local, remote, binding, signed = true, offlineBoot = false, sessionFailures = 0) {
+  const state = {row:row(remote), writes:[], reloads:0, attempts:0, sessionFailures, sessionReads:0};
   const store = new Map();
   if (local) store.set(key, JSON.stringify(local));
   if (binding) store.set(owner, JSON.stringify(binding));
@@ -43,7 +43,14 @@ async function setup(local, remote, binding, signed = true, offlineBoot = false)
   const session = signed ? {user:{id:"test", email:"test@example.invalid"}} : null;
   const auth = {
     onAuthStateChange(fn) {state.authEvent=fn;},
-    getSession:async()=>({data:{session}}),
+    getSession:async()=>{
+      state.sessionReads++;
+      if(state.sessionFailures>0){
+        state.sessionFailures--;
+        return {data:{session:null},error:Error("Offline")};
+      }
+      return {data:{session}};
+    },
     signOut:async()=>{state.authEvent("SIGNED_OUT");return {};}
   };
   const client = {auth,from:()=>({
@@ -254,6 +261,16 @@ test("offline module startup retries without discarding local edits",async()=>{
   await t.events.online();
   assert.deepEqual(ids(t.row.data),["a","b"]);
   assert.equal(t.status,"ok");
+});
+
+test("online retry restores an initialized client after session lookup failed",async()=>{
+  const t=await setup(null,null,null,true,false,1);
+  assert.equal(t.sessionReads,1);
+  assert.equal(t.status,"waiting");
+  await t.events.online();
+  assert.equal(t.sessionReads,2);
+  assert.equal(t.status,"ok");
+  assert.equal(t.writes.length,0);
 });
 test("explicit sign-out archives manual recovery and removes the shared copy",async()=>{
   const t=await setup(fixture("a"),fixture("a"));
