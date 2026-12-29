@@ -450,35 +450,38 @@ window.addEventListener("offline", () => {
 });
 window.addEventListener("online", () => {
   if (user) return syncNow({ refresh: true });
-  if (!supabase) return connect(true);
+  return connect(true);
 });
 
 async function connect(retry = false) {
   if (connecting) return;
   connecting = true;
   try {
-    // A browser may remember an import that failed on offline startup.
-    const source = "https://esm.sh/@supabase/supabase-js@2";
-    const { createClient } = await import(retry ? source + "?retry=" + Date.now() : source);
-    supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-      auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
-      global: { fetch: (url, options) => fetch(url, { ...options, cache: "no-store" }) }
-    });
-    supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "PASSWORD_RECOVERY") {
-        disconnect();
-        passwordRecoveryActive = true;
-        passwordRecoveryView();
-      } else if (event === "SIGNED_OUT") {
-        passwordRecoveryActive = false;
-        signedOut();
-      } else if (event === "SIGNED_IN" && !passwordRecoveryActive && session?.user && session.user.id !== user?.id) {
-        const ticket = epoch;
-        setTimeout(() => {
-          if (ticket === epoch) onSignedIn(session.user);
-        }, 0);
-      }
-    });
+    // Reuse an initialized client when only session restoration failed. If the
+    // module import failed, retry it with a fresh URL to bypass a cached error.
+    if (!supabase) {
+      const source = "https://esm.sh/@supabase/supabase-js@2";
+      const { createClient } = await import(retry ? source + "?retry=" + Date.now() : source);
+      supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+        global: { fetch: (url, options) => fetch(url, { ...options, cache: "no-store" }) }
+      });
+      supabase.auth.onAuthStateChange((event, session) => {
+        if (event === "PASSWORD_RECOVERY") {
+          disconnect();
+          passwordRecoveryActive = true;
+          passwordRecoveryView();
+        } else if (event === "SIGNED_OUT") {
+          passwordRecoveryActive = false;
+          signedOut();
+        } else if (event === "SIGNED_IN" && !passwordRecoveryActive && session?.user && session.user.id !== user?.id) {
+          const ticket = epoch;
+          setTimeout(() => {
+            if (ticket === epoch) onSignedIn(session.user);
+          }, 0);
+        }
+      });
+    }
     const { data: { session }, error } = await supabase.auth.getSession();
     if (error) throw error;
     if (!passwordRecoveryActive) {
@@ -488,7 +491,7 @@ async function connect(retry = false) {
   } catch {
     setSyncNote("Cloud unavailable · Saved on device", "waiting");
     render('<h2>Cloud unavailable</h2><p>Workouts still save on this device. Reopen FORGE when online to reconnect.</p><button class="secondary full" id="retryCloud">RECONNECT</button>');
-    panel.querySelector("#retryCloud").onclick = () => supabase ? window.location.reload() : connect(true);
+    panel.querySelector("#retryCloud").onclick = () => connect(true);
   } finally {
     connecting = false;
   }
