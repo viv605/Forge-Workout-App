@@ -207,12 +207,16 @@ function reviewCopies(local, row, changed = false) {
   const historyNotice = historyMessages.length
     ? '<div class="forge-cloud-choice"><b>Workout history differs</b>' + historyMessages.map(message => '<p>' + message + '</p>').join("") + '</div>'
     : "";
+  const unlinkedNotice = !owner()?.revision
+    ? '<div class="forge-cloud-choice"><b>Check this device first</b><p>This device’s workout data is not yet linked to a confirmed cloud revision. Before merging or uploading, make sure these workouts and routines belong to the account shown here. A shared browser profile can contain another person’s data.</p></div>'
+    : "";
   const prompt = { local: canonical(local), revision: row?.updated_at ?? null };
   review = prompt;
   render(`
     <div class="forge-cloud-heading"><h2>Review sync</h2><span class="forge-cloud-state">PAUSED</span></div>
     <p class="forge-cloud-email">${escapeHTML(user.email)}</p>
     <p class="muted">This device has ${local.sessions.length} completed workouts. Your cloud account has ${cloud?.sessions.length || 0}.</p>
+    ${unlinkedNotice}
     ${historyNotice}
     <div class="forge-cloud-choice">
       <b>${cloud ? "Merge workouts" : "Connect this device"}</b>
