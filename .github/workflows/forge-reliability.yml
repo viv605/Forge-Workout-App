@@ -34,4 +34,6 @@ jobs:
           done < <(find . -type f -name '*.js' -not -path './.git/*' -print0)
 
       - name: Check patch whitespace
-        run: git diff --check "origin/${{ github.base_ref }}...HEAD"
+        run: |
+          BASE_REF="${{ github.base_ref || 'main' }}"
+          git diff --check "origin/$BASE_REF...HEAD"
