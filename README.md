@@ -60,7 +60,7 @@ Home and the workout summary show whether a change is saved only on this device,
 
 Sync checks the server's updated_at revision before writing and checks local data again after network waits. Offline edits retry on reconnect, visibility changes and a foreground timer. A cold start with an unknown baseline and different data requires review. The service worker only serves preinstalled app assets. The database schema and cloud permissions are unchanged.
 
-Run `node --test tests/sync.test.mjs` with Node 22.12 or newer. The suite uses simulated storage, Supabase calls, timers and UI elements. It does not connect to production.
+Run `node --test tests/sync.test.mjs` with Node 24. The 24-test suite uses simulated storage, Supabase calls, timers and UI elements. It does not connect to production. GitHub Actions runs this suite on pull requests, checks JavaScript syntax, and checks patch whitespace.
 
 Before release, test on a disposable account in Safari and the installed iPhone app. Start offline, log a set, reconnect, and verify the completed session from another device. Create conflicting edits on two devices and confirm that both backup files import correctly. Check account switching, email confirmation, password recovery, and upgrade from an existing cached installation. Verify that a separate account cannot read the first account's records.
 
