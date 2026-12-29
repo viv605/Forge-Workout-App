@@ -7,10 +7,10 @@ export function canonical(value) {
   });
 }
 
-function union(primary = [], secondary = []) {
+function union(primary = [], secondary = [], keyFor = item => item.id || canonical(item)) {
   const seen = new Set();
   return [...primary, ...secondary].filter(item => {
-    const key = item.id || canonical(item);
+    const key = keyFor(item);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -40,6 +40,17 @@ export function merge(local, cloud, prefer = "device") {
   }
   for (const key of ["profile", "coachProgram"]) {
     result[key] = { ...second[key], ...first[key] };
+  }
+  // Programme cycles are independent records. Keep both devices' history and
+  // review notes, while the selected copy wins when the same cycle differs.
+  for (const field of ["history", "reviewHistory"]) {
+    const primary = first.coachProgram?.[field];
+    const secondary = second.coachProgram?.[field];
+    if (Array.isArray(primary) || Array.isArray(secondary)) {
+      result.coachProgram[field] = union(primary, secondary, item =>
+        item?.cycle != null ? "cycle:" + item.cycle : item?.id || canonical(item)
+      );
+    }
   }
   // A workout completed offline must never be resurrected as an active workout.
   const [a, b] = activeCopies(first, second, result.sessions);
