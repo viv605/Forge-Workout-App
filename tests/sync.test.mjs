@@ -232,6 +232,14 @@ test("active conflicts include same ID edits and completed workouts stay complet
   assert.equal(engine.merge(device,cloud,"cloud").active.notes,"2");
   assert.equal(engine.merge(fixture("x"),cloud).active,null);
 });
+
+test("history differences are explicit and merge does not silently apply deletions",()=>{
+  const device=fixture("shared");
+  const cloud=fixture("shared","cloud-only");
+  assert.equal(engine.removesHistory(cloud,device),true);
+  assert.equal(engine.removesHistory(device,cloud),false);
+  assert.deepEqual(ids(engine.merge(device,cloud)),["shared","cloud-only"]);
+});
 test("worker only serves static assets under the installed app path",async()=>{
   const events={}, scope="https://example.invalid/forge/";
   const self={registration:{scope},addEventListener:(name,fn)=>events[name]=fn};
