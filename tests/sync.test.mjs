@@ -240,6 +240,23 @@ test("history differences are explicit and merge does not silently apply deletio
   assert.equal(engine.removesHistory(device,cloud),false);
   assert.deepEqual(ids(engine.merge(device,cloud)),["shared","cloud-only"]);
 });
+
+test("coach programme histories merge by cycle with the preferred copy winning conflicts",()=>{
+  const device={...fixture(),coachProgram:{
+    history:[{cycle:1,note:"device"},{cycle:2}],
+    reviewHistory:[{cycle:2,feel:"Device"}]
+  }};
+  const cloud={...fixture(),coachProgram:{
+    history:[{cycle:1,note:"cloud"},{cycle:3}],
+    reviewHistory:[{cycle:2,feel:"Cloud"},{cycle:3,feel:"Cloud"}]
+  }};
+  const devicePreferred=engine.merge(device,cloud,"device").coachProgram;
+  assert.deepEqual(devicePreferred.history,[{cycle:1,note:"device"},{cycle:2},{cycle:3}]);
+  assert.deepEqual(devicePreferred.reviewHistory,[{cycle:2,feel:"Device"},{cycle:3,feel:"Cloud"}]);
+  const cloudPreferred=engine.merge(device,cloud,"cloud").coachProgram;
+  assert.equal(cloudPreferred.history[0].note,"cloud");
+  assert.equal(cloudPreferred.reviewHistory[0].feel,"Cloud");
+});
 test("worker only serves static assets under the installed app path",async()=>{
   const events={}, scope="https://example.invalid/forge/";
   const self={registration:{scope},addEventListener:(name,fn)=>events[name]=fn};
