@@ -1,6 +1,6 @@
 // FORGE cloud accounts and sync. Browser uses only the public publishable key;
 // Row Level Security is the security boundary. Never add a service-role key here.
-import { canonical, decide, merge, activeConflict } from "./sync-engine.js";
+import { canonical, decide, merge, activeConflict, removesHistory } from "./sync-engine.js";
 
 const SUPABASE_URL = "https://vzqpqwceaizjcojnbcdv.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_wuDBpHqCpCKF_UZTZg8VQQ_X-1tOBgR";
@@ -197,12 +197,23 @@ function recoveryButtons() {
 function reviewCopies(local, row, changed = false) {
   const cloud = row?.data;
   const conflict = cloud && activeConflict(local, cloud);
+  const historyMessages = [];
+  if (cloud && removesHistory(cloud, local)) {
+    historyMessages.push("Some workouts in the cloud copy are missing from this device. Merging will bring them back to this device. To intentionally remove them from the cloud, choose Replace cloud with device.");
+  }
+  if (cloud && removesHistory(local, cloud)) {
+    historyMessages.push("Some workouts on this device are missing from the cloud copy. Merging will add them to the cloud. To intentionally replace this device with the cloud copy, choose Replace device with cloud.");
+  }
+  const historyNotice = historyMessages.length
+    ? '<div class="forge-cloud-choice"><b>Workout history differs</b>' + historyMessages.map(message => '<p>' + message + '</p>').join("") + '</div>'
+    : "";
   const prompt = { local: canonical(local), revision: row?.updated_at ?? null };
   review = prompt;
   render(`
     <div class="forge-cloud-heading"><h2>Review sync</h2><span class="forge-cloud-state">PAUSED</span></div>
     <p class="forge-cloud-email">${escapeHTML(user.email)}</p>
     <p class="muted">This device has ${local.sessions.length} completed workouts. Your cloud account has ${cloud?.sessions.length || 0}.</p>
+    ${historyNotice}
     <div class="forge-cloud-choice">
       <b>${cloud ? "Merge workouts" : "Connect this device"}</b>
       <p>${cloud ? "Keep workouts from both copies. For matching records and preferences, choose which version wins." : "Upload your local workouts and settings to this account."}</p>
