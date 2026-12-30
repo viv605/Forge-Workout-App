@@ -1,39 +1,26 @@
-# FORGE — iPhone PWA starter
+# FORGE
 
-This is the first working foundation of FORGE: an offline-first workout tracker designed for iPhone Safari.
+FORGE is an offline-first workout tracker for iPhone Safari. The static app supports quick workouts, routines, coach programmes, round view, progress tracking and optional cloud sync. It has no build step.
 
-## Included in this first build
-- Five-tab navigation
-- Dark neon-green design
-- Local browser storage
-- Exercise library with search and instructions
-- Routine creation and editing
-- Workout session logging (sets, weight, reps, completion)
-- Previous performance display
-- Rest timer
-- Weekly planner
-- Basic workout history and stats
-- Initial achievement rules
-- JSON backup and restore
-- PWA manifest and service worker
+## Build 30.2 · Workout saving and recovery
 
-## Install on iPhone
-A PWA must be served from a secure HTTPS website to be installable and to use its service worker. You can host these files using a free static hosting service, then open the HTTPS address in Safari and choose Share → Add to Home Screen.
+- One finish action saves the effort rating, warm-up, cool-down, notes and sets. The rating stays blank if you do not select one.
+- If an unchecked set has a value, including a prefilled target, **Review sets** takes you to the first one. **Finish anyway** keeps your entries. Only checked sets count towards progress.
+- The completion screen uses the same record comparisons as Progress. Warm-ups are excluded, and time, reps and per-side efforts are compared separately.
+- If the device cannot save, leave FORGE open. You can close the workout panel, open **Profile → Export backup** and save a file before freeing space. Check the download completed. Return to the active workout and retry. An export request does not confirm a cloud sync.
+- **Review sync** previews up to three different workouts on each side, even if the overall counts match. Review the differences before choosing a merge or replacement.
 
-## Important limitations in this starter
-- Local data is stored in the browser's localStorage. Export backups regularly.
-- The first release is a functional foundation, not yet a fully hardened production app.
-- Background rest timer alerts are limited by iOS browser behaviour; the visible timer recalculates accurately when reopened, but reliable background alarms require additional platform-specific work.
-- The analytics and intelligence features are basic in this initial build and can be expanded.
-- Keep a backup before clearing browser data or removing the app.
+## Local development
 
-## Development
-Edit `index.html`, `styles.css` and `app.js`. No build step or package manager is required.
+Run `node --test tests/*.test.mjs` from the repository root using Node 22.12 or newer. The automated checks use synthetic workouts and simulated browser storage and Supabase calls. They do not need a login or network access.
 
+The keyboard tests use a simulated DOM. In a real browser, use Tab and Shift+Tab on the workout summary and save error, then check Escape and focus return. With VoiceOver, verify the exercise and set number after **Review sets**, the save error, the summary and the sync status. In a disposable sync conflict, check both replacement destinations and cancel each prompt. Confirm a refresh keeps focus in review without interrupting a workout.
 
-## Cloud accounts and sync (Build 30.0)
+For an isolated manual check, use a new browser profile on localhost and stay signed out. Serve the repository with `python3 -m http.server 8000 --bind 127.0.0.1`. Open `http://127.0.0.1:8000/`. Avoid production credentials when testing. On iPhone, installation requires an HTTPS origin. Rest timer notifications in the background depend on iOS.
 
-FORGE now includes an optional email/password account panel in Profile. The app uses Supabase Auth and the public publishable key; passwords are handled by Supabase Auth and are never stored in FORGE's workout database.
+## Cloud accounts and sync
+
+FORGE includes an optional email/password account panel in Profile. The app uses Supabase Auth and the public publishable key; passwords are handled by Supabase Auth and are never stored in FORGE's workout database.
 
 ### Supabase configuration
 
@@ -46,19 +33,23 @@ Before enabling the account flow for users, configure the FORGE Supabase project
 
 The browser app contains only the project URL and publishable key. The publishable key is intended for browser use; the database's row-level security policies are mandatory. Never place a service-role key in this repository or browser code.
 
-### First sign-in and data handling
+### Sync and recovery
 
-- Existing local workout data is not uploaded automatically without a choice.
-- If the account has no cloud copy, the user can merge/upload the local data.
-- If both local and cloud workouts exist, the user can merge or use the cloud copy. Using cloud data first stores a local safety backup.
-- Workout sessions, routines, scheduled workouts, exercise library entries, achievements, favourites, profile preferences, and coach-program data are stored in the per-user JSON snapshot.
-- Sync uses the row's `updated_at` value as a compare-and-swap guard. If another device has changed the cloud copy while this device also has unsynced changes, FORGE pauses and asks the user which copy to keep instead of silently overwriting newer data.
-- The app checks for cloud changes when it becomes visible and periodically while open. Local changes are queued for automatic sync.
+Home and the workout summary show whether a change is saved only on this device, waiting for upload, synced, or paused. Tap the Home status to open Profile. After an upload, FORGE reads the cloud copy back and compares it with the intended snapshot before reporting success. The sync status shows the completed workout count, latest workout date when available, and last confirmed cloud write time. Keep using the same browser or installed app until your latest workout is confirmed.
 
-### Current scope and remaining work
+- On first sign-in, FORGE asks before uploading existing data. An empty device can load its account's cloud copy. When both copies are empty the first new workout syncs automatically.
+- If sync pauses, first use **Profile → Export backup** on the device containing the new workout. Keep the file private. Check the signed-in account and use **Recheck both copies**. Merge keeps distinct workout IDs. Choose the preferred version for matching records, settings and conflicting active workouts. A completed workout takes priority over a stale active copy.
+- **Replace** discards one entire copy, including workouts and routines. Use it only after checking both copies, for example to confirm an intentional deletion. When both copies exist, FORGE saves the latest pre-decision pair on this device. Export earlier recovery files before another decision. If storage is full, the operation stops.
+- To recover, export the relevant pre-sync copy from the account panel, then use **Profile → Import backup**. Export your current data first. Restored edits can sync to the account. Account-specific recovery files stay in browser storage and reappear in the UI when that account reconnects. Clearing site data can remove them.
+- Reset requires a confirmed signed-out, unlinked device. Sign-out checks for unsynced changes and clears the working copy. It does not erase cloud history. Avoid sharing a browser profile for sensitive workouts.
 
-This is the first client integration, not a production launch. It still needs browser/device testing, two-account isolation tests, email-confirmation testing, multi-device conflict testing, and a review of account deletion and recovery. ChatGPT workout-history access is a separate authenticated read-only integration and is not included in this build.
+### Implementation and verification
 
+Sync checks the server's updated_at revision before writing and checks local data again after network waits. Offline edits retry on reconnect, visibility changes and a foreground timer. A cold start with an unknown baseline and different data requires review. The service worker only serves preinstalled app assets. The database schema and cloud permissions are unchanged.
+
+GitHub Actions runs the test suite on pull requests, checks JavaScript syntax and checks patch whitespace.
+
+Before release, test on a disposable account in Safari and the installed iPhone app. Log two sets, leave one unchecked and set intensity to 8. Check both review and finish, then reopen history and verify the rating, set flags and notes. Start offline, log a set, reconnect, and verify the completed session from another device. Create conflicting edits on two devices and confirm that both backup files import correctly. Check account switching, email confirmation, password recovery, and upgrade from existing 30.0 and 30.1 caches. Verify that a separate account cannot read the first account's records.
 
 ### ChatGPT read-only connection (OAuth / MCP foundation)
 

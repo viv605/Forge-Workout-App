@@ -53,8 +53,8 @@
   const baseRender=render;
   render=function(){baseRender();renderPanel();};
   const baseSessionModal=renderSessionModal;
-  renderSessionModal=function(){
-    baseSessionModal();
+  renderSessionModal=function(...args){
+    baseSessionModal(...args);
     const active=db.active,wrap=$("#activeExercises");if(!active||!wrap)return;
     [...wrap.querySelectorAll(".panel")].forEach((card,i)=>{
       const item=active.exercises[i];if(!item)return;

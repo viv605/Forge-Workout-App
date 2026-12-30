@@ -1,5 +1,5 @@
-const CACHE="forge-shell-v30-0";
-const FILES=["./","./index.html","./styles.css","./app.js","./coach.js","./adaptive.js","./intelligence.js","./guides.js","./controls.js","./progress.js","./planner.js","./milestones.js","./performance.js","./training-tools.js","./coach-report.js","./forge-dialogs.js","./personalisation.js","./circuit-mode.js","./forge-upgrades.js","./forge-grouping.js","./cloud-auth.js","./oauth/consent.html","./oauth/consent.css","./oauth/consent.js","./manifest.webmanifest","./icon.svg"];
+const CACHE="forge-shell-v30-2";
+const FILES=["./","./index.html","./styles.css","./app.js","./coach.js","./adaptive.js","./intelligence.js","./guides.js","./controls.js","./progress.js","./planner.js","./milestones.js","./performance.js","./workout-finish.js","./training-tools.js","./coach-report.js","./forge-dialogs.js","./personalisation.js","./circuit-mode.js","./forge-upgrades.js","./forge-grouping.js","./cloud-auth.js","./sync-engine.js","./oauth/consent.html","./oauth/consent.css","./oauth/consent.js","./manifest.webmanifest","./icon.svg"];
 self.addEventListener("install",event=>{
  event.waitUntil((async()=>{
   const cache=await caches.open(CACHE);
@@ -14,19 +14,18 @@ self.addEventListener("activate",event=>{
   await self.clients.claim();
  })());
 });
-self.addEventListener("fetch",event=>{
- const request=event.request;
- if(request.method!=="GET")return;
- if(request.mode==="navigate"){
-  event.respondWith(fetch(request).then(response=>{
-   const copy=response.clone();
-   caches.open(CACHE).then(cache=>cache.put("./index.html",copy));
-   return response;
-  }).catch(()=>caches.match("./index.html")));
-  return;
- }
- event.respondWith(caches.match(request).then(cached=>cached||fetch(request).then(response=>{
-  if(response&&response.ok){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(request,copy));}
-  return response;
- }).catch(()=>caches.match("./index.html"))));
+// Only serve the installed shell. API, auth, external scripts and unknown
+// routes always use the network. Never cache navigation tokens or API data.
+const shell = new Set(FILES.map(path => new URL(path, self.registration.scope).href));
+self.addEventListener("fetch", event => {
+ const request = event.request;
+ if (request.method !== "GET" || request.headers.has("authorization")) return;
+ const url = new URL(request.url);
+ url.search = "";
+ url.hash = "";
+ if (!shell.has(url.href)) return;
+ event.respondWith(caches.open(CACHE).then(async cache => {
+  const asset = await cache.match(url.href);
+  return asset || fetch(request);
+ }));
 });

@@ -65,39 +65,5 @@
     db.sessions.forEach(s=>s.exercises.filter(e=>e.exerciseId===exid).forEach(e=>e.sets.filter(x=>x.done&&x.type!=="Warm-up"&&Number(x.weight)>0).forEach(x=>{if(!best||Number(x.weight)>best.weight)best={weight:Number(x.weight),date:s.date};})));
     return best?text+" · PB "+best.weight+db.profile.unit+" ("+best.date+")":text;
   };
-  const baseSessionModal=renderSessionModal;
-  renderSessionModal=function(){
-    baseSessionModal();
-    const finish=$("#finishSession");if(!finish)return;
-    finish.onclick=async()=>{
-      const s=db.active;if(!s)return;
-      const hasCompletedSets=s.exercises.some(e=>e.sets.some(set=>set.done));
-      if(!hasCompletedSets){
-        if(typeof window.forgeConfirm!=="function"){toast("Confirmation dialog unavailable. Reopen FORGE before finishing this empty workout.");return;}
-        if(!await window.forgeConfirm("You have not marked any sets as complete. Do you still want to save this workout?",{title:"Finish without completed sets?",confirmLabel:"FINISH ANYWAY"}))return;
-      }
-      const ended=Date.now(),completed=s.exercises.reduce((n,e)=>n+e.sets.filter(x=>x.done).length,0),duration=Math.max(0,Math.round((ended-s.started)/60000));
-      const records=[];
-      s.exercises.forEach(e=>{
-        let priorWeight=0,priorQuantity=0;
-        db.sessions.forEach(old=>old.exercises.filter(x=>x.exerciseId===e.exerciseId).forEach(x=>x.sets.filter(z=>z.done&&z.type!=="Warm-up").forEach(z=>{
-          const weight=Number(z.weight)||0,quantity=Number(z.reps)||0;
-          if(weight>priorWeight||(weight===priorWeight&&quantity>priorQuantity)){priorWeight=weight;priorQuantity=quantity;}
-        })));
-        const logged=e.sets.filter(x=>x.done&&x.type!=="Warm-up");
-        const best=logged.reduce((a,z)=>{const weight=Number(z.weight)||0,quantity=Number(z.reps)||0;return !a||weight>a.weight||(weight===a.weight&&quantity>a.quantity)?{weight,quantity,unit:z.unit||"reps",perSide:!!z.perSide}:a;},null);
-        if(best&&(best.weight>priorWeight||(best.weight===priorWeight&&best.quantity>priorQuantity))){
-          const ex=db.exercises.find(x=>x.id===e.exerciseId);
-          records.push({name:ex?ex.name:"Exercise",weight:best.weight,quantity:best.quantity,unit:best.unit,perSide:best.perSide});
-        }
-      });
-      db.sessions.push({id:s.id,name:s.name,date:localKey(new Date()),started:s.started,ended,duration,exercises:JSON.parse(JSON.stringify(s.exercises)),notes:s.notes||"",feedback:s.feedback||"",warmupDone:!!s.warmupDone,cooldownDone:!!s.cooldownDone});
-      db.active=null;save();closeModal();
-      const summary=document.createElement("div");summary.className="modal";
-      summary.innerHTML='<div class="eyebrow">SESSION COMPLETE</div><h2>'+s.name.replace(/[&<>]/g,"")+'</h2><div class="stats-grid"><div class="stat-card"><div class="stat-label">DURATION</div><strong>'+duration+'</strong><small>minutes</small></div><div class="stat-card"><div class="stat-label">COMPLETED SETS</div><strong>'+completed+'</strong><small>sets</small></div><div class="stat-card"><div class="stat-label">EXERCISES</div><strong>'+s.exercises.length+'</strong><small>logged</small></div><div class="stat-card"><div class="stat-label">NEW BESTS</div><strong>'+records.length+'</strong><small>personal records</small></div></div>'+
-        (records.length?'<div class="panel"><b>PERSONAL RECORDS</b>'+records.map(r=>'<p class="muted">'+r.name.replace(/[&<>]/g,"")+' — '+(r.weight>0?r.weight+db.profile.unit+' · ':'Bodyweight · ')+r.quantity+' '+(r.unit==='seconds'?(r.perSide?'sec/side':'sec'):(r.perSide?'reps/side':'reps'))+'</p>').join("")+'</div>':'')+'<button class="primary full" id="closeWorkoutSummary">DONE</button>';
-      $("#modalContent").appendChild(summary);$("#modalBackdrop").classList.remove("hidden");$("#closeWorkoutSummary").onclick=closeModal;
-    };
-  };
   render();
 })();

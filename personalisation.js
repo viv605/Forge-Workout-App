@@ -9,7 +9,7 @@
  const equipmentOptions=["Bodyweight","Dumbbell","Barbell","Machine","Cable","Resistance band","Bench","Other"];
  let muscleFilter="all",equipmentFilter="all",favouritesOnly=false;
  const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
- function persist(){try{localStorage.setItem("forge-local-v1",JSON.stringify(db));}catch(e){toast("Could not save FORGE data");}}
+ function persist(){try{forgeStore.write(JSON.stringify(db));}catch(e){toast("Could not save FORGE data");}}
  function favourites(){return db.favourites||(db.favourites=[]);}
  function toggleFavourite(exerciseId){
   const list=favourites(),index=list.indexOf(exerciseId);
@@ -99,10 +99,6 @@
   $("#saveLatestTemplate").onclick=()=>{const name=$("#latestTemplateName").value.trim();if(!name)return toast("Enter a template name");if(db.routines.some(r=>r.name.toLowerCase()===name.toLowerCase()))return toast("A routine with that name already exists");db.routines.push({id:id(),name,exercises:[...exercises]});save();closeModal();toast("Workout saved as a template");};
   $("#cancelLatestTemplate").onclick=closeModal;
  }
- function safetySnapshot(reason){
-  try{localStorage.setItem(SAFETY_KEY,JSON.stringify({createdAt:new Date().toISOString(),reason,data:db}));return true;}
-  catch(e){toast("Safety backup could not be saved — device storage may be full");return false;}
- }
  function readSafetySnapshot(){try{return JSON.parse(localStorage.getItem(SAFETY_KEY)||"null");}catch{return null;}}
  function dateTime(iso){if(!iso)return"Not created";const d=new Date(iso);return Number.isNaN(d.getTime())?"Unknown":d.toLocaleString();}
  function renderDataProtection(){
@@ -111,34 +107,10 @@
   if(!dataHeading)return;
   let panel=$("#dataProtectionPanel");
   if(!panel){panel=document.createElement("section");panel.id="dataProtectionPanel";panel.className="panel data-protection-panel";dataHeading.insertAdjacentElement("beforebegin",panel);}
-  const snapshot=readSafetySnapshot(),lastExport=db.profile.lastExportedAt;
-  panel.innerHTML='<div class="section-heading"><h2>Backup protection</h2><span>ON THIS DEVICE</span></div><div class="backup-status-grid"><div><small>LAST FILE EXPORT</small><b>'+esc(lastExport?dateTime(lastExport):"Not exported yet")+'</b></div><div><small>SAFETY SNAPSHOT</small><b>'+esc(snapshot?dateTime(snapshot.createdAt):"Not created yet")+'</b></div></div><p class="muted">FORGE keeps a separate local safety snapshot before restoring a backup or resetting app data. It stays on this device and is not a replacement for downloading a backup file.</p><button class="secondary full" id="createSafetySnapshot">CREATE SAFETY SNAPSHOT NOW</button>'+(snapshot?'<button class="secondary full" id="restoreSafetySnapshot">RESTORE LAST SAFETY SNAPSHOT</button>':'');
-  $("#createSafetySnapshot").onclick=()=>{if(safetySnapshot("manual")){renderDataProtection();toast("Safety snapshot created");}};
-  const restore=$("#restoreSafetySnapshot");
-  if(restore)restore.onclick=async()=>{
-   const latest=readSafetySnapshot();if(!latest?.data)return toast("No valid safety snapshot found");
-   if(!await window.forgeConfirm("Restore the safety snapshot from "+dateTime(latest.createdAt)+"? Current app data will be replaced.",{title:"Restore safety snapshot?",confirmLabel:"RESTORE SNAPSHOT",danger:true}))return;
-   db=normalizeDatabase(latest.data);
-   db.favourites=Array.isArray(db.favourites)?db.favourites:[];
-   save();toast("Safety snapshot restored");
-  };
- }
- function patchBackupActions(){
-  const exportButton=$("#exportBtn");
-  if(exportButton&&!exportButton.dataset.personalBackup){
-   const original=exportButton.onclick;exportButton.dataset.personalBackup="1";
-   exportButton.onclick=()=>{db.profile.lastExportedAt=new Date().toISOString();save();if(original)original();};
-  }
-  const importInput=$("#importFile");
-  if(importInput&&!importInput.dataset.personalBackup){
-   const original=importInput.onchange;importInput.dataset.personalBackup="1";
-   importInput.onchange=async event=>{if(event.target.files?.[0])safetySnapshot("before-import");if(original)await original.call(importInput,event);renderDataProtection();};
-  }
-  const resetButton=$("#resetBtn");
-  if(resetButton&&!resetButton.dataset.personalBackup){
-   const original=resetButton.onclick;resetButton.dataset.personalBackup="1";
-   resetButton.onclick=async()=>{safetySnapshot("before-reset");if(original)await original();renderDataProtection();};
-  }
+  const snapshot=readSafetySnapshot();
+  let lastExport=db.profile.lastExportedAt;
+  try{lastExport=localStorage.getItem("forge-last-export-v1")||lastExport;}catch{}
+  panel.innerHTML='<div class="section-heading"><h2>Backup protection</h2><span>ON THIS DEVICE</span></div><div class="backup-status-grid"><div><small>LAST EXPORT REQUEST</small><b>'+esc(lastExport?dateTime(lastExport):"Not exported yet")+'</b></div><div><small>SAFETY SNAPSHOT</small><b>'+esc(snapshot?dateTime(snapshot.createdAt):"Not created yet")+'</b></div></div><p class="muted">FORGE keeps a separate local safety snapshot before restoring a backup or resetting app data. It stays on this device and is not a replacement for downloading a backup file.</p><button class="secondary full" id="createSafetySnapshot">CREATE SAFETY SNAPSHOT NOW</button>'+(snapshot?'<button class="secondary full" id="restoreSafetySnapshot">RESTORE LAST SAFETY SNAPSHOT</button>':'');
  }
  function syncNavigation(){
   const tabs=$$(".tab");
@@ -148,7 +120,7 @@
   });
  }
  function renderPersonalisation(){
-  renderLibrary();routineActions();renderDataProtection();patchBackupActions();syncNavigation();
+  renderLibrary();routineActions();renderDataProtection();syncNavigation();
  }
  const oldGo=go;go=function(tab){oldGo(tab);syncNavigation();};
  const oldRender=render;

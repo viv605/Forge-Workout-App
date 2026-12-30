@@ -1,75 +1,74 @@
 // FORGE cloud accounts and sync. Browser uses only the public publishable key;
 // Row Level Security is the security boundary. Never add a service-role key here.
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { canonical, decide, merge, activeConflict, removesHistory } from "./sync-engine.js";
 
 const SUPABASE_URL = "https://vzqpqwceaizjcojnbcdv.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_wuDBpHqCpCKF_UZTZg8VQQ_X-1tOBgR";
 const STORAGE_KEY = "forge-local-v1";
 const BACKUP_PREFIX = "forge-device-backup-v1:";
 const SCHEMA_VERSION = 1;
-const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
-  auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
-});
-
-const panel = document.getElementById("forgeCloudPanel");
+const OWNER_KEY = "forge-sync-owner-v1";
+const panel = document.getElementById("forgeCloudContent");
+const syncStatus = document.getElementById("forgeCloudStatus");
+const syncError = document.getElementById("forgeCloudError");
+let supabase;
 let user = null;
-let remoteUpdatedAt = null;
-let lastSyncedSnapshot = null;
-let syncTimer = null;
-let pollTimer = null;
+let epoch = 0;
+let lastSynced = null;
 let busy = false;
-let resolving = false;
-let lastMessage = "";
-let suppressLocalEvents = false;
+let queued = false;
+let review = null;
+let syncTimer, pollTimer;
 let passwordRecoveryActive = false;
-// Prevent the auth event and the form submit handler from running first-sync twice.
-let onboardingUserId = null;
-let initializedUserId = null;
+let firstSave = false;
+let connecting = false;
 
-const readLocal = () => {
-  try {
-    const value = localStorage.getItem(STORAGE_KEY);
-    return value ? JSON.parse(value) : null;
-  } catch {
-    return null;
+function readLocal() {
+  if (forgeStore.unsaved) throw Error("Save or export your pending device changes before syncing.");
+  if (!forgeStore.current()) throw Error("Another tab changed this device. Reopen FORGE before editing.");
+  const raw = localStorage.getItem(STORAGE_KEY);
+  if (raw === null) return null;
+  const data = JSON.parse(raw);
+  window.forgeValidateData(data);
+  return data;
+}
+function owner() {
+  return JSON.parse(localStorage.getItem(OWNER_KEY) || "null");
+}
+function bindAccount(revision) {
+  localStorage.setItem(OWNER_KEY, JSON.stringify({ id: user.id, revision }));
+}
+function status(label, message, state, detail = message) {
+  const field = panel.querySelector("#forgeSyncLabel");
+  if (field) {
+    field.textContent = label;
+    field.dataset.state = state;
   }
-};
-const snapshot = () => {
-  const data = readLocal();
-  return data ? JSON.stringify(data) : null;
-};
-const hasWorkoutData = data => !!data && (
-  (Array.isArray(data.sessions) && data.sessions.length > 0) ||
-  (Array.isArray(data.routines) && data.routines.length > 0) ||
-  (Array.isArray(data.schedule) && data.schedule.length > 0)
-);
+  setSyncNote(message, state);
+  show(detail, state === "ok" ? "success" : state === "error" ? "error" : "info");
+}
 const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, c => ({
   "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
 }[c]));
-const setLocal = data => {
-  suppressLocalEvents = true;
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    lastSyncedSnapshot = JSON.stringify(data);
-  } finally {
-    suppressLocalEvents = false;
-  }
-};
 const show = (message, type = "info") => {
-  lastMessage = message;
-  const status = panel?.querySelector("[data-cloud-status]");
-  if (status) {
-    status.textContent = message;
-    status.dataset.type = type;
-  }
+  // Keep the live regions mounted when the list of choices is replaced.
+  const error = type === "error";
+  const target = error ? syncError : syncStatus;
+  const other = error ? syncStatus : syncError;
+  if (other.textContent) other.textContent = "";
+  target.dataset.type = type;
+  if (target.textContent !== message) target.textContent = message;
 };
 const render = (html, message = "") => {
   if (!panel) return;
+  const restore = panel.contains(document.activeElement);
   panel.innerHTML = html;
-  const status = panel.querySelector("[data-cloud-status]");
-  if (status) {
-    status.textContent = message || lastMessage || "Your account and workout data stay private to you.";
-    status.dataset.type = "info";
+  show(message);
+  const heading = panel.querySelector("h2");
+  if (heading) {
+    heading.tabIndex = -1;
+    // A background refresh must never pull focus away from the workout.
+    if (restore) heading.focus();
   }
 };
 const authForm = (mode = "signin", message = "") => {
@@ -91,8 +90,7 @@ const authForm = (mode = "signin", message = "") => {
       <button class="text-btn" id="forgeAuthToggle" type="button">${signingUp ? "ALREADY HAVE AN ACCOUNT? SIGN IN" : "CREATE AN ACCOUNT"}</button>
       ${signingUp ? "" : '<button class="text-btn" id="forgeForgotPassword" type="button">FORGOT PASSWORD?</button>'}
     </div>
-    <p class="forge-cloud-status" data-cloud-status role="status">${escapeHTML(message || "Your workouts remain on this device until you sign in and choose how to sync them.")}</p>
-  `);
+  `, message || "Your workouts remain on this device until you sign in and choose how to sync them.");
   panel.querySelector("#forgeAuthToggle").onclick = () => authForm(signingUp ? "signin" : "signup");
   panel.querySelector("#forgeForgotPassword")?.addEventListener("click", async () => {
     const email = panel.querySelector("#forgeAuthEmail").value.trim();
@@ -132,8 +130,7 @@ const passwordRecoveryView = () => {
       <input class="search" id="forgeNewPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters">
       <button class="primary full" type="submit">UPDATE PASSWORD</button>
     </form>
-    <p class="forge-cloud-status" data-cloud-status role="status">Choose a new password for your FORGE account.</p>
-  `);
+  `, "Choose a new password for your FORGE account.");
   panel.querySelector("#forgePasswordRecoveryForm").addEventListener("submit", async event => {
     event.preventDefault();
     const password = panel.querySelector("#forgeNewPassword").value;
@@ -162,287 +159,397 @@ const accountView = () => {
     <div class="forge-cloud-sync-row"><span>Cloud sync</span><b id="forgeSyncLabel">Checking…</b></div>
     <button class="secondary full" id="forgeSyncNow" type="button">SYNC NOW</button>
     <button class="text-btn forge-cloud-signout" id="forgeSignOut" type="button">SIGN OUT</button>
-    <p class="forge-cloud-status" data-cloud-status role="status">Your account data is protected by database row-level security.</p>
   `);
-  panel.querySelector("#forgeSyncNow").onclick = () => syncNow(true);
+  panel.querySelector("#forgeSyncNow").onclick = () => syncNow();
   panel.querySelector("#forgeSignOut").onclick = signOut;
+  recoveryButtons();
 };
 
-const migrationView = (localData, cloudRow) => {
-  const localCount = localData?.sessions?.length || 0;
-  const cloudCount = cloudRow?.data?.sessions?.length || 0;
-  const localActive = localData?.active || null;
-  const cloudActive = cloudRow?.data?.active || null;
-  const activeConflict = !!(localActive && cloudActive && localActive.id !== cloudActive.id);
-  resolving = true;
-  render(`
-    <div class="forge-cloud-heading"><div><div class="field-label">FIRST SYNC</div><h2>Choose your workout data</h2></div><span class="forge-cloud-state">ACTION NEEDED</span></div>
-    <p class="muted">This device has ${localCount} completed workouts. Your cloud account has ${cloudCount}. Nothing will be overwritten until you choose.</p>
-    ${activeConflict ? '<div class="forge-cloud-choice"><b>Two workouts are currently in progress</b><p>Choose which in-progress workout to keep. Completed workouts and routines from both copies will still be merged.</p><button class="primary full" id="forgeMergeKeepLocal" type="button">MERGE + KEEP THIS DEVICE’S ACTIVE WORKOUT</button><button class="secondary full" id="forgeMergeKeepCloud" type="button">MERGE + KEEP CLOUD ACTIVE WORKOUT</button></div>' : '<div class="forge-cloud-choice"><b>Merge both</b><p>Keep workouts and routines from this device and the cloud. Matching record IDs use the cloud copy. Any in-progress workout on this device is preserved when the cloud has none.</p><button class="primary full" id="forgeMergeData" type="button">MERGE WORKOUTS</button></div>'}
-    <div class="forge-cloud-choice">
-      <b>Use cloud data</b><p>Load the cloud copy on this device. Your current device data will first be backed up locally.</p>
-      <button class="secondary full" id="forgeUseCloud" type="button">USE CLOUD DATA</button>
-    </div>
-    <p class="forge-cloud-status" data-cloud-status role="status">You can export a backup from Profile before continuing if you want an extra copy.</p>
-  `);
-  const performMerge = async activeSource => {
-    const buttons = [...panel.querySelectorAll("button")];
-    buttons.forEach(button => button.disabled = true);
-    try {
-      const merged = mergeDatabases(localData, cloudRow?.data, activeSource);
-      await createOrUpdateCloud(merged, cloudRow?.updated_at ?? null);
-      setLocal(merged);
-      resolving = false;
-      window.location.reload();
-    } catch (error) {
-      buttons.forEach(button => button.disabled = false);
-      show(error.message || "Could not merge workout data. Nothing was replaced.", "error");
-    }
-  };
-  panel.querySelector("#forgeMergeData")?.addEventListener("click", () => performMerge("local"));
-  panel.querySelector("#forgeMergeKeepLocal")?.addEventListener("click", () => performMerge("local"));
-  panel.querySelector("#forgeMergeKeepCloud")?.addEventListener("click", () => performMerge("cloud"));
-  panel.querySelector("#forgeUseCloud").onclick = async () => {
-    if (localData) {
-      try { localStorage.setItem(BACKUP_PREFIX + user.id, JSON.stringify({ savedAt: new Date().toISOString(), data: localData })); }
-      catch { return show("Could not create a local safety backup. Free some device storage and try again.", "error"); }
-    }
-    if (!cloudRow) return show("No cloud data was found. Choose Merge to upload this device's workouts.", "error");
-    setLocal(cloudRow.data);
-    remoteUpdatedAt = cloudRow.updated_at;
-    lastSyncedSnapshot = JSON.stringify(cloudRow.data);
-    resolving = false;
-    accountView();
-    show("Cloud workouts loaded on this device. Your previous local copy is backed up on this device.", "success");
-    startPolling();
-    window.location.reload();
-  };
-};
-function mergeById(primary, secondary) {
-  const result = [];
-  const seen = new Set();
-  for (const item of [...(Array.isArray(primary) ? primary : []), ...(Array.isArray(secondary) ? secondary : [])]) {
-    const key = item?.id;
-    if (key && seen.has(key)) continue;
-    if (key) seen.add(key);
-    result.push(item);
+// Keep the last pre-decision pair separate from manual snapshots and the
+// legacy device backup. Both files can be imported by Profile → Import backup.
+function recoveryButtons() {
+  const entries = [
+    [BACKUP_PREFIX + user.id, "data", "earlier device"],
+    ["forge-signed-out-safety-v1:" + user.id, "data", "last safety snapshot"],
+    ["forge-sync-recovery-v1:" + user.id, "device", "pre-sync device"],
+    ["forge-sync-recovery-v1:" + user.id, "cloud", "pre-sync cloud"]
+  ];
+  for (const [key, field, name] of entries) {
+    let backup;
+    try { backup = JSON.parse(localStorage.getItem(key)); } catch { continue; }
+    const data = backup?.[field];
+    if (!data?.sessions) continue;
+    const button = document.createElement("button");
+    button.className = "secondary full";
+    button.type = "button";
+    button.textContent = "Export " + name + " copy · " + data.sessions.length + " workouts · " +
+      new Date(backup.savedAt).toLocaleDateString();
+    button.onclick = () => {
+      const file = { app: "FORGE", version: 1, exportedAt: backup.savedAt, data };
+      const url = URL.createObjectURL(new Blob([JSON.stringify(file)], {type:"application/json"}));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "forge-" + name.replaceAll(" ", "-") + ".json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1500);
+    };
+    panel.appendChild(button);
   }
-  return result;
-}
-function mergeDatabases(localData, cloudData, activeSource = "local") {
-  if (!localData) return cloudData || {};
-  if (!cloudData) return localData;
-  const merged = { ...localData, ...cloudData };
-  for (const field of ["sessions", "routines", "schedule"]) merged[field] = mergeById(cloudData[field], localData[field]);
-  merged.exercises = mergeById(cloudData.exercises, localData.exercises);
-  merged.achievements = [...new Set([...(cloudData.achievements || []), ...(localData.achievements || [])])];
-  merged.favourites = [...new Set([...(cloudData.favourites || []), ...(localData.favourites || [])])];
-  merged.profile = { ...(localData.profile || {}), ...(cloudData.profile || {}) };
-  merged.coachProgram = { ...(localData.coachProgram || {}), ...(cloudData.coachProgram || {}) };
-  const localActive = localData.active || null;
-  const cloudActive = cloudData.active || null;
-  merged.active = localActive && cloudActive
-    ? (activeSource === "cloud" ? cloudActive : localActive)
-    : (localActive || cloudActive);
-  return merged;
 }
 
-async function fetchCloudRow() {
+// Distinguish two histories even when their workout counts happen to match.
+function historyPreview(data, other, label) {
+  const peer = new Map(other.sessions.filter(s => s.id).map(s => [s.id, s]));
+  const differences = data.sessions.filter(session =>
+    !peer.has(session.id) || canonical(peer.get(session.id)) !== canonical(session));
+  if (!differences.length) return "";
+  const sample = differences.slice(-3).reverse().map(session => {
+    const checked = session.exercises.reduce((n, entry) => n + entry.sets.filter(set => set.done).length, 0);
+    return "<p>" + escapeHTML(session.date || "Undated") + " · " +
+      escapeHTML(session.name || "Workout") + " · " + checked + (checked === 1 ? " set" : " sets") + " checked</p>";
+  }).join("");
+  return '<div class="forge-cloud-choice"><b>' + label + " · " + differences.length +
+    " new or different</b>" + sample + (differences.length > 3 ? "<p>Showing three workouts</p>" : "") + "</div>";
+}
+
+function reviewCopies(local, row, changed = false) {
+  const cloud = row?.data;
+  const conflict = cloud && activeConflict(local, cloud);
+  const historyMessages = [];
+  if (cloud && removesHistory(cloud, local)) {
+    historyMessages.push("Some workouts in the cloud copy are missing from this device. Merging will bring them back to this device. To intentionally remove them from the cloud, choose Replace cloud with device.");
+  }
+  if (cloud && removesHistory(local, cloud)) {
+    historyMessages.push("Some workouts on this device are missing from the cloud copy. Merging will add them to the cloud. To intentionally replace this device with the cloud copy, choose Replace device with cloud.");
+  }
+  const historyNotice = historyMessages.length
+    ? '<div class="forge-cloud-choice"><b>Workout history differs</b>' + historyMessages.map(message => '<p>' + message + '</p>').join("") + '</div>'
+    : "";
+  const unlinkedNotice = !owner()?.revision
+    ? '<div class="forge-cloud-choice"><b>Check this device first</b><p>This device’s workout data is not yet linked to a confirmed cloud revision. Before merging or uploading, make sure these workouts and routines belong to the account shown here. A shared browser profile can contain another person’s data.</p></div>'
+    : "";
+  const prompt = { local: canonical(local), revision: row?.updated_at ?? null };
+  review = prompt;
+  render(`
+    <div class="forge-cloud-heading"><h2>Review sync</h2><span class="forge-cloud-state">PAUSED</span></div>
+    <p class="forge-cloud-email">${escapeHTML(user.email)}</p>
+    <p class="muted">This device has ${local.sessions.length} completed workout${local.sessions.length === 1 ? "" : "s"}. Your cloud account has ${cloud?.sessions.length || 0}.</p>
+    ${unlinkedNotice}
+    ${historyNotice}
+    ${cloud ? historyPreview(local, cloud, "Device") + historyPreview(cloud, local, "Cloud") : ""}
+    <div class="forge-cloud-choice">
+      <b>${cloud ? "Merge workouts" : "Connect this device"}</b>
+      <p id="forgeMergeHelp">${cloud ? "Keep workouts from both copies. For matching records and preferences, choose which version wins." : "Upload your local workouts and settings to this account."}
+        ${conflict ? "Both copies have an active workout. Your choice also selects which one to keep." : ""}</p>
+      <button class="primary full" id="forgeMergeData" aria-describedby="forgeMergeHelp" type="button">${cloud ? "MERGE · PREFER DEVICE" : "UPLOAD THIS DEVICE"}</button>
+      ${cloud ? '<button class="secondary full" id="forgeMergeCloud" aria-describedby="forgeMergeHelp" type="button">MERGE · PREFER CLOUD</button>' : ""}
+    </div>
+    ${cloud ? `<div class="forge-cloud-choice"><b>Replace a copy</b>
+      <p id="forgeReplaceHelp">Only use this to discard changes or confirm a deletion. FORGE saves both versions here before replacing one. Export older recovery files first.</p>
+      <button class="secondary full" id="forgeUseCloud" aria-describedby="forgeReplaceHelp" type="button">REPLACE DEVICE WITH CLOUD</button>
+      <button class="secondary full" id="forgeUseDevice" aria-describedby="forgeReplaceHelp" type="button">REPLACE CLOUD WITH DEVICE</button></div>` : ""}
+    <button class="text-btn" id="forgeRefresh" type="button">RECHECK BOTH COPIES</button>
+  `);
+  const choose = async action => {
+    if (review !== prompt || busy) return;
+    if (action === "take" || action === "push") {
+      const destination = action === "take" ? "this device" : "the cloud";
+      if (!await window.forgeConfirm("Replace all workouts and settings on " + destination + " with the other copy?", {
+        title: "Replace data on " + destination + "?", confirmLabel: action === "take" ? "REPLACE DEVICE COPY" : "REPLACE CLOUD COPY", danger: true
+      })) return;
+    }
+    if (review === prompt) return syncNow({ prompt, action });
+  };
+  panel.querySelector("#forgeMergeData").onclick = () => choose("device");
+  if (cloud) {
+    panel.querySelector("#forgeMergeCloud").onclick = () => choose("cloud");
+    panel.querySelector("#forgeUseCloud").onclick = () => choose("take");
+    panel.querySelector("#forgeUseDevice").onclick = () => choose("push");
+  }
+  panel.querySelector("#forgeRefresh").onclick = () => syncNow({ refresh: true });
+  recoveryButtons();
+  status("PAUSED", changed ? "Data changed · Review the latest copies in Profile" : "Sync paused · Review copies in Profile", "review");
+}
+
+async function fetchRow(id) {
   const { data, error } = await supabase.from("forge_user_data")
-    .select("user_id,data,schema_version,updated_at")
-    .eq("user_id", user.id)
-    .maybeSingle();
+    .select("user_id,data,schema_version,updated_at").eq("user_id", id).maybeSingle();
   if (error) throw error;
+  if (data) {
+    if (data.user_id !== id || !data.updated_at || data.schema_version !== SCHEMA_VERSION) {
+      throw Error("Unexpected cloud record. Sync paused.");
+    }
+    window.forgeValidateData(data.data);
+  }
   return data;
 }
-async function createOrUpdateCloud(data, expectedUpdatedAt) {
-  if (!user) throw new Error("Sign in before syncing.");
-  if (expectedUpdatedAt) {
-    const { data: updated, error } = await supabase.from("forge_user_data")
-      .update({ data, schema_version: SCHEMA_VERSION })
-      .eq("user_id", user.id)
-      .eq("updated_at", expectedUpdatedAt)
-      .select("updated_at")
-      .maybeSingle();
-    if (error) throw error;
-    if (!updated) throw new Error("Your cloud copy changed on another device. Sync paused to prevent overwriting newer data.");
-    remoteUpdatedAt = updated.updated_at;
-  } else {
-    const { data: inserted, error } = await supabase.from("forge_user_data")
-      .insert({ user_id: user.id, data, schema_version: SCHEMA_VERSION })
-      .select("updated_at")
-      .single();
-    if (error) throw error;
-    remoteUpdatedAt = inserted.updated_at;
-  }
-  lastSyncedSnapshot = JSON.stringify(data);
+
+async function upload(id, data, revision) {
+  const table = supabase.from("forge_user_data");
+  const values = { data, schema_version: SCHEMA_VERSION };
+  const result = revision
+    ? await table.update(values).eq("user_id", id).eq("updated_at", revision).select("updated_at").maybeSingle()
+    : await table.insert({ ...values, user_id: id }).select("updated_at").single();
+  if (result.error) throw result.error;
+  if (!result.data?.updated_at) throw Error("Cloud copy changed. Recheck both copies.");
+  return result.data.updated_at;
 }
 
-async function syncNow(manual = false) {
-  if (!user || busy || resolving) return;
+// One request at a time. Never reuse a captured device copy across a network
+// wait without comparing it to the current store before a destructive step.
+async function syncNow({ prompt, action, refresh } = {}) {
+  if (!user || passwordRecoveryActive || (review && !prompt && !refresh)) return;
+  if (busy) { queued = true; return; }
+  const run = epoch, id = user.id;
   busy = true;
-  const label = panel.querySelector("#forgeSyncLabel");
-  if (label) label.textContent = "SYNCING…";
+  queued = false;
+  clearTimeout(syncTimer);
+  status("SYNCING", "Checking cloud sync…", "waiting");
   try {
-    const localData = readLocal();
-    if (!localData) throw new Error("No local workout data was found.");
-    const current = JSON.stringify(localData);
-    const row = await fetchCloudRow();
-    if (!row) {
-      await createOrUpdateCloud(localData, null);
-    } else if (remoteUpdatedAt && row.updated_at !== remoteUpdatedAt) {
-      if (current !== lastSyncedSnapshot) {
-        resolving = true;
-        render(`
-          <div class="forge-cloud-heading"><div><div class="field-label">SYNC CONFLICT</div><h2>Another device has newer data</h2></div></div>
-          <p class="muted">FORGE paused syncing because both this device and the cloud changed. Choose which copy to keep. Your local data is still here.</p>
-          <button class="secondary full" id="forgeTakeCloud" type="button">USE NEWER CLOUD COPY</button>
-          <button class="danger full" id="forgeKeepLocal" type="button">REPLACE CLOUD WITH THIS DEVICE</button>
-          <p class="forge-cloud-status" data-cloud-status role="status">No data has been overwritten.</p>
-        `);
-        panel.querySelector("#forgeTakeCloud").onclick = () => {
-          setLocal(row.data); remoteUpdatedAt = row.updated_at; resolving = false;
-          accountView(); show("Loaded the newer cloud copy.", "success"); window.location.reload();
-        };
-        panel.querySelector("#forgeKeepLocal").onclick = async () => {
-          try {
-            remoteUpdatedAt = row.updated_at;
-            await createOrUpdateCloud(readLocal(), row.updated_at);
-            resolving = false; accountView(); show("Cloud copy updated from this device.", "success");
-          } catch (error) { show(error.message, "error"); }
-        };
-        return;
-      }
-      setLocal(row.data);
-      remoteUpdatedAt = row.updated_at;
-      window.location.reload();
+    const row = await fetchRow(id);
+    if (run !== epoch) return;
+    const local = readLocal();
+    const binding = owner();
+    if (binding?.id !== id) throw Error("Account changed. Reopen FORGE.");
+    const revision = row?.updated_at ?? null;
+    const before = canonical(local);
+    const plan = decide(local, row, binding.revision, lastSynced);
+    // Only auto-create a row for edits started on a previously empty,
+    // connected device. Pre-existing device data always needs a choice.
+    if (row) firstSave = false;
+    if (plan === "empty") {
+      firstSave = !binding.revision;
+      status("READY", "Connected · Ready for your first workout", "ok");
       return;
-    } else if (current !== lastSyncedSnapshot) {
-      await createOrUpdateCloud(localData, row.updated_at);
-    } else {
-      remoteUpdatedAt = row.updated_at;
     }
-    if (label) label.textContent = "UP TO DATE";
-    if (manual) show("Workout data synced successfully.", "success");
+    let next = local;
+    if (prompt && (prompt.revision !== revision || prompt.local !== before)) {
+      if (local) return reviewCopies(local, row, true);
+      throw Error("Device data changed. Reopen FORGE.");
+    }
+    if (prompt) {
+      next = action === "take" ? row.data : action === "push" ? local : merge(local, row?.data, action);
+      window.forgeValidateData(next);
+      if (row) {
+        // Refuse to replace anything if the backup cannot be persisted.
+        localStorage.setItem("forge-sync-recovery-v1:" + id, JSON.stringify({
+          savedAt: new Date().toISOString(), device: local, cloud: row.data
+        }));
+      }
+    } else if (plan === "review" && !firstSave) {
+      return reviewCopies(local, row);
+    } else if (plan === "download") {
+      next = row.data;
+    }
+    const target = canonical(next);
+    const needsWrite = !row || target !== canonical(row.data);
+    let confirmed = revision;
+    if (needsWrite) {
+      confirmed = await upload(id, next, revision);
+      if (run !== epoch) return;
+      // A write receipt alone cannot establish that the workout reached this account.
+      // Read back the exact revision before binding it or replacing the device copy.
+      const verified = await fetchRow(id);
+      if (run !== epoch) return;
+      if (!verified || verified.updated_at !== confirmed || canonical(verified.data) !== target) {
+        throw Error("Could not verify the cloud copy. Your device copy is still here. Export a backup and recheck sync.");
+      }
+    }
+    const latest = readLocal();
+    if (owner()?.id !== id) throw Error("Account changed. Reopen FORGE.");
+    if (canonical(latest) !== before) {
+      if (target !== before) {
+        // A merge completed remotely during another edit. Never overwrite
+        // that edit or mark it as having been included in the merge.
+        return reviewCopies(latest, {data: next, updated_at: confirmed}, true);
+      }
+      queued = true;
+    }
+    if (target !== before) forgeStore.write(JSON.stringify(next), false);
+    firstSave = false;
+    bindAccount(confirmed);
+    lastSynced = target;
+    if (review) { review = null; accountView(); }
+    if (target !== before) { window.location.reload(); return; }
+    if (queued) status("WAITING", "Saved on device · Sync pending", "waiting");
+    else {
+      const count = next.sessions.length;
+      const date = next.sessions.reduce((last, session) =>
+        /^\d{4}-\d{2}-\d{2}$/.test(session.date) && session.date > last ? session.date : last, "");
+      const summary = count + (count === 1 ? " workout" : " workouts") + (date ? " · Latest " + date : "");
+      status("SYNCED", "Synced · " + summary + " · " + new Date(confirmed).toLocaleString(), "ok");
+    }
   } catch (error) {
-    if (label) label.textContent = "SYNC PAUSED";
-    show(error.message || "Sync failed. Your local workouts are safe.", "error");
+    if (run !== epoch) return;
+    status("PAUSED", navigator.onLine === false ? "Offline · Saved on device" : "Sync paused · Check Profile",
+      "error", error.message || "Sync failed. Try again when online.");
+  } finally {
+    if (run === epoch) {
+      busy = false;
+      if (queued && !review) queueSync();
+    }
+  }
+}
+
+function queueSync() {
+  if (!user || passwordRecoveryActive) return;
+  if (busy) queued = true;
+  if (review) {
+    status("PAUSED", "Saved on device · Review sync in Profile", "review");
+    return;
+  }
+  clearTimeout(syncTimer);
+  status("WAITING", navigator.onLine === false ? "Offline · Saved on device" : "Saved on device · Sync pending", "waiting");
+  syncTimer = setTimeout(() => syncNow(), 1000);
+}
+
+function disconnect() {
+  epoch++;
+  user = lastSynced = review = null;
+  busy = queued = firstSave = false;
+  clearTimeout(syncTimer);
+  clearInterval(pollTimer);
+  forgeStore.canReset = false;
+}
+
+function signedOut() {
+  disconnect();
+  authForm();
+  const linked = !!owner();
+  forgeStore.canReset = !linked;
+  setSyncNote(linked ? "Sync paused · Sign back in to your account" : "Device only · Sign in to sync", "waiting");
+}
+
+async function onSignedIn(nextUser) {
+  if (user?.id === nextUser.id || passwordRecoveryActive) return;
+  disconnect();
+  const binding = owner();
+  if (binding && binding.id !== nextUser.id) {
+    render('<h2>Different account on this device</h2><p class="muted">Sign out and reconnect the original account to sync its workouts first.</p><button class="secondary full" id="switchAccount">SIGN OUT</button>');
+    panel.querySelector("#switchAccount").onclick = () => supabase.auth.signOut();
+    setSyncNote("Account mismatch · Sync paused", "error");
+    return;
+  }
+  user = nextUser;
+  accountView();
+  try {
+    if (!binding) bindAccount(null);
+  } catch {
+    user = null;
+    status("PAUSED", "Sync paused · Free device storage and reopen FORGE", "error");
+    return;
+  }
+  pollTimer = setInterval(() => {
+    if (document.visibilityState === "visible" && !busy && !review) syncNow();
+  }, 25000);
+  return syncNow();
+}
+
+async function signOut() {
+  if (busy || review) return show("Finish syncing before signing out.", "error");
+  if (!user || forgeStore.unsaved || !forgeStore.current()) {
+    return show("Device changes are unresolved. Export a backup before leaving.", "error");
+  }
+  const id = user.id;
+  const saved = canonical(readLocal());
+  if (saved !== lastSynced && saved !== "null") {
+    await syncNow();
+    if (!user || user.id !== id || review || canonical(readLocal()) !== lastSynced) {
+      return show("Sync your latest changes before signing out.", "error");
+    }
+  }
+  const expected = canonical(readLocal());
+  busy = true;
+  try {
+    // Keep the manual safety copy available to this account only in the UI.
+    const safety = localStorage.getItem("forge-local-safety-backup-v1");
+    if (safety) {
+      const copy = JSON.parse(safety);
+      localStorage.setItem("forge-signed-out-safety-v1:" + id, JSON.stringify({ ...copy, savedAt: copy.createdAt }));
+    }
+    const { error } = await supabase.auth.signOut();
+    if (error) throw error;
+    if (owner()?.id !== id || canonical(readLocal()) !== expected) {
+      return show("Edits made during sign-out remain here. Sign back in to sync.", "error");
+    }
+    forgeStore.write(null, false);
+    localStorage.removeItem("forge-last-export-v1");
+    localStorage.removeItem("forge-local-safety-backup-v1");
+    localStorage.removeItem("forge-pre-restore-v1");
+    localStorage.removeItem(OWNER_KEY);
+    window.location.reload();
+  } catch (error) {
+    show(error.message || "Could not sign out.", "error");
   } finally {
     busy = false;
   }
 }
-function queueSync() {
-  if (!user || suppressLocalEvents || resolving) return;
-  if (syncTimer) clearTimeout(syncTimer);
-  const label = panel.querySelector("#forgeSyncLabel");
-  if (label) label.textContent = "CHANGES WAITING";
-  syncTimer = setTimeout(() => syncNow(false), 1400);
-}
-function startPolling() {
-  if (pollTimer) clearInterval(pollTimer);
-  pollTimer = setInterval(() => {
-    if (document.visibilityState === "visible") syncNow(false);
-  }, 25000);
-}
-async function onSignedIn(nextUser) {
-  if (initializedUserId === nextUser.id || onboardingUserId === nextUser.id) return;
-  user = nextUser;
-  onboardingUserId = nextUser.id;
-  const localData = readLocal();
-  accountView();
-  show("Checking your cloud workout history…");
-  try {
-    const row = await fetchCloudRow();
-    if (!row) {
-      if (hasWorkoutData(localData)) {
-        migrationView(localData, null);
-        initializedUserId = nextUser.id;
-      } else {
-        const empty = localData || {};
-        setLocal(empty);
-        await createOrUpdateCloud(empty, null);
-        accountView();
-        show("Account connected. Your workouts will sync automatically.", "success");
-        startPolling();
-        initializedUserId = nextUser.id;
-      }
-      return;
-    }
-    remoteUpdatedAt = row.updated_at;
-    if (localData && JSON.stringify(localData) !== JSON.stringify(row.data)) {
-      migrationView(localData, row);
-      initializedUserId = nextUser.id;
-      return;
-    }
-    const cloudSnapshot = JSON.stringify(row.data);
-    const needsReload = JSON.stringify(localData) !== cloudSnapshot;
-    setLocal(row.data);
-    remoteUpdatedAt = row.updated_at;
-    lastSyncedSnapshot = cloudSnapshot;
-    if (needsReload) {
-      window.location.reload();
-      return;
-    }
-    accountView();
-    show("Cloud workouts loaded. Automatic sync is on.", "success");
-    startPolling();
-    initializedUserId = nextUser.id;
-  } catch (error) {
-    accountView();
-    show("Could not load cloud data: " + (error.message || "connection error") + ". Your local workouts are unchanged.", "error");
-  } finally {
-    if (onboardingUserId === nextUser.id) onboardingUserId = null;
-  }
-}
-async function signOut() {
-  if (busy) return show("Wait for syncing to finish before signing out.", "error");
-  if (snapshot() !== lastSyncedSnapshot) {
-    await syncNow(true);
-    if (snapshot() !== lastSyncedSnapshot) return show("Sync your latest changes before signing out. Your local data has not been cleared.", "error");
-  }
-  const { error } = await supabase.auth.signOut();
-  if (error) return show(error.message, "error");
-  if (pollTimer) clearInterval(pollTimer);
-  user = null; remoteUpdatedAt = null; lastSyncedSnapshot = null;
-  initializedUserId = null; onboardingUserId = null;
-  // Prevent the next person using this browser from seeing the previous account's data.
-  localStorage.removeItem(STORAGE_KEY);
-  location.reload();
-}
 
-if (panel) authForm();
-const originalSetItem = Storage.prototype.setItem;
-Storage.prototype.setItem = function(key, value) {
-  originalSetItem.call(this, key, value);
-  if (this === localStorage && key === STORAGE_KEY) queueSync();
-};
+window.addEventListener("forge-save", queueSync);
+window.addEventListener("forge-save-failed", () => {
+  clearTimeout(syncTimer);
+  if (user) status("UNSAVED", "Storage write failed · Export a backup before leaving", "error");
+});
 window.addEventListener("storage", event => {
-  if (event.key === STORAGE_KEY && user) queueSync();
+  if ((event.key === STORAGE_KEY || event.key === null) && !forgeStore.current()) {
+    disconnect();
+    render("<h2>Device data changed</h2><p>Another tab updated this device. Reopen FORGE before editing.</p>");
+    setSyncNote("Data changed in another tab · Reopen FORGE", "error");
+    if (!forgeStore.unsaved) window.location.reload();
+  }
 });
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && user) syncNow(false);
+  if (document.visibilityState === "visible" && !busy) syncNow();
 });
-supabase.auth.onAuthStateChange((event, session) => {
-  if (event === "PASSWORD_RECOVERY") {
-    passwordRecoveryActive = true;
-    setTimeout(async () => {
-      const { data: { session } } = await supabase.auth.getSession();
-      user = session?.user || null;
-      passwordRecoveryView();
-    }, 0);
-  }
-  if (!passwordRecoveryActive && event === "SIGNED_IN" && session?.user && session.user.id !== user?.id) {
-    // Defer Supabase calls out of the auth callback to avoid locking the auth client.
-    setTimeout(() => onSignedIn(session.user), 0);
-  }
-  if (event === "SIGNED_OUT") {
-    user = null;
-    initializedUserId = null;
-    onboardingUserId = null;
-    remoteUpdatedAt = null;
-    lastSyncedSnapshot = null;
-    if (pollTimer) clearInterval(pollTimer);
-  }
+window.addEventListener("offline", () => {
+  if (user && !forgeStore.unsaved) status("OFFLINE", "Offline · Saved on device", "waiting");
 });
-const { data: { session } } = await supabase.auth.getSession();
-if (session?.user) await onSignedIn(session.user);
+window.addEventListener("online", () => {
+  if (user) return syncNow({ refresh: true });
+  return connect(true);
+});
+
+async function connect(retry = false) {
+  if (connecting) return;
+  connecting = true;
+  try {
+    // Reuse an initialized client when only session restoration failed. If the
+    // module import failed, retry it with a fresh URL to bypass a cached error.
+    if (!supabase) {
+      const source = "https://esm.sh/@supabase/supabase-js@2";
+      const { createClient } = await import(retry ? source + "?retry=" + Date.now() : source);
+      supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
+        global: { fetch: (url, options) => fetch(url, { ...options, cache: "no-store" }) }
+      });
+      supabase.auth.onAuthStateChange((event, session) => {
+        if (event === "PASSWORD_RECOVERY") {
+          disconnect();
+          passwordRecoveryActive = true;
+          passwordRecoveryView();
+        } else if (event === "SIGNED_OUT") {
+          passwordRecoveryActive = false;
+          signedOut();
+        } else if (event === "SIGNED_IN" && !passwordRecoveryActive && session?.user && session.user.id !== user?.id) {
+          const ticket = epoch;
+          setTimeout(() => {
+            if (ticket === epoch) onSignedIn(session.user);
+          }, 0);
+        }
+      });
+    }
+    const { data: { session }, error } = await supabase.auth.getSession();
+    if (error) throw error;
+    if (!passwordRecoveryActive) {
+      if (session?.user) await onSignedIn(session.user);
+      else signedOut();
+    }
+  } catch {
+    setSyncNote("Cloud unavailable · Saved on device", "waiting");
+    render('<h2>Cloud unavailable</h2><p>Workouts still save on this device. Reopen FORGE when online to reconnect.</p><button class="secondary full" id="retryCloud">RECONNECT</button>');
+    panel.querySelector("#retryCloud").onclick = () => connect(true);
+  } finally {
+    connecting = false;
+  }
+}
+await connect();
