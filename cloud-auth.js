@@ -8,7 +8,9 @@ const STORAGE_KEY = "forge-local-v1";
 const BACKUP_PREFIX = "forge-device-backup-v1:";
 const SCHEMA_VERSION = 1;
 const OWNER_KEY = "forge-sync-owner-v1";
-const panel = document.getElementById("forgeCloudPanel");
+const panel = document.getElementById("forgeCloudContent");
+const syncStatus = document.getElementById("forgeCloudStatus");
+const syncError = document.getElementById("forgeCloudError");
 let supabase;
 let user = null;
 let epoch = 0;
@@ -17,12 +19,12 @@ let busy = false;
 let queued = false;
 let review = null;
 let syncTimer, pollTimer;
-let lastMessage = "";
 let passwordRecoveryActive = false;
 let firstSave = false;
 let connecting = false;
 
 function readLocal() {
+  if (forgeStore.unsaved) throw Error("Save or export your pending device changes before syncing.");
   if (!forgeStore.current()) throw Error("Another tab changed this device. Reopen FORGE before editing.");
   const raw = localStorage.getItem(STORAGE_KEY);
   if (raw === null) return null;
@@ -36,33 +38,37 @@ function owner() {
 function bindAccount(revision) {
   localStorage.setItem(OWNER_KEY, JSON.stringify({ id: user.id, revision }));
 }
-function status(label, message, state) {
+function status(label, message, state, detail = message) {
   const field = panel.querySelector("#forgeSyncLabel");
   if (field) {
     field.textContent = label;
     field.dataset.state = state;
   }
   setSyncNote(message, state);
-  show(message, state === "ok" ? "success" : state === "error" ? "error" : "info");
+  show(detail, state === "ok" ? "success" : state === "error" ? "error" : "info");
 }
 const escapeHTML = value => String(value ?? "").replace(/[&<>"']/g, c => ({
   "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;"
 }[c]));
 const show = (message, type = "info") => {
-  lastMessage = message;
-  const status = panel?.querySelector("[data-cloud-status]");
-  if (status) {
-    status.textContent = message;
-    status.dataset.type = type;
-  }
+  // Keep the live regions mounted when the list of choices is replaced.
+  const error = type === "error";
+  const target = error ? syncError : syncStatus;
+  const other = error ? syncStatus : syncError;
+  if (other.textContent) other.textContent = "";
+  target.dataset.type = type;
+  if (target.textContent !== message) target.textContent = message;
 };
 const render = (html, message = "") => {
   if (!panel) return;
+  const restore = panel.contains(document.activeElement);
   panel.innerHTML = html;
-  const status = panel.querySelector("[data-cloud-status]");
-  if (status) {
-    status.textContent = message || lastMessage || "Your account and workout data stay private to you.";
-    status.dataset.type = "info";
+  show(message);
+  const heading = panel.querySelector("h2");
+  if (heading) {
+    heading.tabIndex = -1;
+    // A background refresh must never pull focus away from the workout.
+    if (restore) heading.focus();
   }
 };
 const authForm = (mode = "signin", message = "") => {
@@ -84,8 +90,7 @@ const authForm = (mode = "signin", message = "") => {
       <button class="text-btn" id="forgeAuthToggle" type="button">${signingUp ? "ALREADY HAVE AN ACCOUNT? SIGN IN" : "CREATE AN ACCOUNT"}</button>
       ${signingUp ? "" : '<button class="text-btn" id="forgeForgotPassword" type="button">FORGOT PASSWORD?</button>'}
     </div>
-    <p class="forge-cloud-status" data-cloud-status role="status">${escapeHTML(message || "Your workouts remain on this device until you sign in and choose how to sync them.")}</p>
-  `);
+  `, message || "Your workouts remain on this device until you sign in and choose how to sync them.");
   panel.querySelector("#forgeAuthToggle").onclick = () => authForm(signingUp ? "signin" : "signup");
   panel.querySelector("#forgeForgotPassword")?.addEventListener("click", async () => {
     const email = panel.querySelector("#forgeAuthEmail").value.trim();
@@ -125,8 +130,7 @@ const passwordRecoveryView = () => {
       <input class="search" id="forgeNewPassword" type="password" autocomplete="new-password" minlength="8" required placeholder="At least 8 characters">
       <button class="primary full" type="submit">UPDATE PASSWORD</button>
     </form>
-    <p class="forge-cloud-status" data-cloud-status role="status">Choose a new password for your FORGE account.</p>
-  `);
+  `, "Choose a new password for your FORGE account.");
   panel.querySelector("#forgePasswordRecoveryForm").addEventListener("submit", async event => {
     event.preventDefault();
     const password = panel.querySelector("#forgeNewPassword").value;
@@ -155,7 +159,6 @@ const accountView = () => {
     <div class="forge-cloud-sync-row"><span>Cloud sync</span><b id="forgeSyncLabel">Checking…</b></div>
     <button class="secondary full" id="forgeSyncNow" type="button">SYNC NOW</button>
     <button class="text-btn forge-cloud-signout" id="forgeSignOut" type="button">SIGN OUT</button>
-    <p class="forge-cloud-status" data-cloud-status role="status">Your account data is protected by database row-level security.</p>
   `);
   panel.querySelector("#forgeSyncNow").onclick = () => syncNow();
   panel.querySelector("#forgeSignOut").onclick = signOut;
@@ -194,6 +197,21 @@ function recoveryButtons() {
   }
 }
 
+// Distinguish two histories even when their workout counts happen to match.
+function historyPreview(data, other, label) {
+  const peer = new Map(other.sessions.filter(s => s.id).map(s => [s.id, s]));
+  const differences = data.sessions.filter(session =>
+    !peer.has(session.id) || canonical(peer.get(session.id)) !== canonical(session));
+  if (!differences.length) return "";
+  const sample = differences.slice(-3).reverse().map(session => {
+    const checked = session.exercises.reduce((n, entry) => n + entry.sets.filter(set => set.done).length, 0);
+    return "<p>" + escapeHTML(session.date || "Undated") + " · " +
+      escapeHTML(session.name || "Workout") + " · " + checked + (checked === 1 ? " set" : " sets") + " checked</p>";
+  }).join("");
+  return '<div class="forge-cloud-choice"><b>' + label + " · " + differences.length +
+    " new or different</b>" + sample + (differences.length > 3 ? "<p>Showing three workouts</p>" : "") + "</div>";
+}
+
 function reviewCopies(local, row, changed = false) {
   const cloud = row?.data;
   const conflict = cloud && activeConflict(local, cloud);
@@ -215,29 +233,29 @@ function reviewCopies(local, row, changed = false) {
   render(`
     <div class="forge-cloud-heading"><h2>Review sync</h2><span class="forge-cloud-state">PAUSED</span></div>
     <p class="forge-cloud-email">${escapeHTML(user.email)}</p>
-    <p class="muted">This device has ${local.sessions.length} completed workouts. Your cloud account has ${cloud?.sessions.length || 0}.</p>
+    <p class="muted">This device has ${local.sessions.length} completed workout${local.sessions.length === 1 ? "" : "s"}. Your cloud account has ${cloud?.sessions.length || 0}.</p>
     ${unlinkedNotice}
     ${historyNotice}
+    ${cloud ? historyPreview(local, cloud, "Device") + historyPreview(cloud, local, "Cloud") : ""}
     <div class="forge-cloud-choice">
       <b>${cloud ? "Merge workouts" : "Connect this device"}</b>
-      <p>${cloud ? "Keep workouts from both copies. For matching records and preferences, choose which version wins." : "Upload your local workouts and settings to this account."}</p>
-      ${conflict ? "<p>Both copies have an active workout. Your choice also selects which one to keep.</p>" : ""}
-      <button class="primary full" id="forgeMergeData" type="button">${cloud ? "MERGE · PREFER DEVICE" : "UPLOAD THIS DEVICE"}</button>
-      ${cloud ? '<button class="secondary full" id="forgeMergeCloud" type="button">MERGE · PREFER CLOUD</button>' : ""}
+      <p id="forgeMergeHelp">${cloud ? "Keep workouts from both copies. For matching records and preferences, choose which version wins." : "Upload your local workouts and settings to this account."}
+        ${conflict ? "Both copies have an active workout. Your choice also selects which one to keep." : ""}</p>
+      <button class="primary full" id="forgeMergeData" aria-describedby="forgeMergeHelp" type="button">${cloud ? "MERGE · PREFER DEVICE" : "UPLOAD THIS DEVICE"}</button>
+      ${cloud ? '<button class="secondary full" id="forgeMergeCloud" aria-describedby="forgeMergeHelp" type="button">MERGE · PREFER CLOUD</button>' : ""}
     </div>
     ${cloud ? `<div class="forge-cloud-choice"><b>Replace a copy</b>
-      <p>Only use this to discard changes or confirm a deletion. FORGE saves both versions here before replacing one. Export older recovery files first.</p>
-      <button class="secondary full" id="forgeUseCloud" type="button">REPLACE DEVICE WITH CLOUD</button>
-      <button class="secondary full" id="forgeUseDevice" type="button">REPLACE CLOUD WITH DEVICE</button></div>` : ""}
+      <p id="forgeReplaceHelp">Only use this to discard changes or confirm a deletion. FORGE saves both versions here before replacing one. Export older recovery files first.</p>
+      <button class="secondary full" id="forgeUseCloud" aria-describedby="forgeReplaceHelp" type="button">REPLACE DEVICE WITH CLOUD</button>
+      <button class="secondary full" id="forgeUseDevice" aria-describedby="forgeReplaceHelp" type="button">REPLACE CLOUD WITH DEVICE</button></div>` : ""}
     <button class="text-btn" id="forgeRefresh" type="button">RECHECK BOTH COPIES</button>
-    <p class="forge-cloud-status" data-cloud-status role="status"></p>
   `);
   const choose = async action => {
     if (review !== prompt || busy) return;
     if (action === "take" || action === "push") {
       const destination = action === "take" ? "this device" : "the cloud";
       if (!await window.forgeConfirm("Replace all workouts and settings on " + destination + " with the other copy?", {
-        title: "Replace data?", confirmLabel: "REPLACE COPY", danger: true
+        title: "Replace data on " + destination + "?", confirmLabel: action === "take" ? "REPLACE DEVICE COPY" : "REPLACE CLOUD COPY", danger: true
       })) return;
     }
     if (review === prompt) return syncNow({ prompt, action });
@@ -325,8 +343,18 @@ async function syncNow({ prompt, action, refresh } = {}) {
     }
     const target = canonical(next);
     const needsWrite = !row || target !== canonical(row.data);
-    const confirmed = needsWrite ? await upload(id, next, revision) : revision;
-    if (run !== epoch) return;
+    let confirmed = revision;
+    if (needsWrite) {
+      confirmed = await upload(id, next, revision);
+      if (run !== epoch) return;
+      // A write receipt alone cannot establish that the workout reached this account.
+      // Read back the exact revision before binding it or replacing the device copy.
+      const verified = await fetchRow(id);
+      if (run !== epoch) return;
+      if (!verified || verified.updated_at !== confirmed || canonical(verified.data) !== target) {
+        throw Error("Could not verify the cloud copy. Your device copy is still here. Export a backup and recheck sync.");
+      }
+    }
     const latest = readLocal();
     if (owner()?.id !== id) throw Error("Account changed. Reopen FORGE.");
     if (canonical(latest) !== before) {
@@ -344,11 +372,17 @@ async function syncNow({ prompt, action, refresh } = {}) {
     if (review) { review = null; accountView(); }
     if (target !== before) { window.location.reload(); return; }
     if (queued) status("WAITING", "Saved on device · Sync pending", "waiting");
-    else status("SYNCED", "Synced · " + new Date(confirmed).toLocaleString(), "ok");
+    else {
+      const count = next.sessions.length;
+      const date = next.sessions.reduce((last, session) =>
+        /^\d{4}-\d{2}-\d{2}$/.test(session.date) && session.date > last ? session.date : last, "");
+      const summary = count + (count === 1 ? " workout" : " workouts") + (date ? " · Latest " + date : "");
+      status("SYNCED", "Synced · " + summary + " · " + new Date(confirmed).toLocaleString(), "ok");
+    }
   } catch (error) {
     if (run !== epoch) return;
-    status("PAUSED", navigator.onLine === false ? "Offline · Saved on device" : "Sync paused · Check Profile", "error");
-    show(error.message || "Sync failed. Try again when online.", "error");
+    status("PAUSED", navigator.onLine === false ? "Offline · Saved on device" : "Sync paused · Check Profile",
+      "error", error.message || "Sync failed. Try again when online.");
   } finally {
     if (run === epoch) {
       busy = false;
@@ -375,7 +409,6 @@ function disconnect() {
   busy = queued = firstSave = false;
   clearTimeout(syncTimer);
   clearInterval(pollTimer);
-  lastMessage = "";
   forgeStore.canReset = false;
 }
 
@@ -414,6 +447,9 @@ async function onSignedIn(nextUser) {
 
 async function signOut() {
   if (busy || review) return show("Finish syncing before signing out.", "error");
+  if (!user || forgeStore.unsaved || !forgeStore.current()) {
+    return show("Device changes are unresolved. Export a backup before leaving.", "error");
+  }
   const id = user.id;
   const saved = canonical(readLocal());
   if (saved !== lastSynced && saved !== "null") {
@@ -437,6 +473,7 @@ async function signOut() {
       return show("Edits made during sign-out remain here. Sign back in to sync.", "error");
     }
     forgeStore.write(null, false);
+    localStorage.removeItem("forge-last-export-v1");
     localStorage.removeItem("forge-local-safety-backup-v1");
     localStorage.removeItem("forge-pre-restore-v1");
     localStorage.removeItem(OWNER_KEY);
@@ -449,19 +486,23 @@ async function signOut() {
 }
 
 window.addEventListener("forge-save", queueSync);
+window.addEventListener("forge-save-failed", () => {
+  clearTimeout(syncTimer);
+  if (user) status("UNSAVED", "Storage write failed · Export a backup before leaving", "error");
+});
 window.addEventListener("storage", event => {
   if ((event.key === STORAGE_KEY || event.key === null) && !forgeStore.current()) {
     disconnect();
     render("<h2>Device data changed</h2><p>Another tab updated this device. Reopen FORGE before editing.</p>");
     setSyncNote("Data changed in another tab · Reopen FORGE", "error");
-    window.location.reload();
+    if (!forgeStore.unsaved) window.location.reload();
   }
 });
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && !busy) syncNow();
 });
 window.addEventListener("offline", () => {
-  if (user) status("OFFLINE", "Offline · Saved on device", "waiting");
+  if (user && !forgeStore.unsaved) status("OFFLINE", "Offline · Saved on device", "waiting");
 });
 window.addEventListener("online", () => {
   if (user) return syncNow({ refresh: true });

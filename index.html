@@ -27,7 +27,8 @@
           <p id="todayWorkoutMeta">Build a routine and it will appear here.</p>
           <button class="primary full" id="homeStartBtn">＋ START WORKOUT</button>
         </div>
-        <button type="button" class="forge-sync-note" data-sync-note id="homeSync">Checking cloud sync…</button>
+        <button type="button" class="forge-sync-note" data-sync-note id="homeSync" aria-describedby="homeSyncHelp">Checking cloud sync…</button>
+        <span hidden id="homeSyncHelp">Open cloud sync in Profile</span>
         <div class="dashboard-stats" aria-label="Workout summary">
           <div class="dash-stat"><small>WORKOUTS</small><strong id="dashWorkouts">0</strong><span>all time</span></div>
           <div class="dash-stat"><small>THIS WEEK</small><strong id="dashWeek">0</strong><span>sessions</span></div>
@@ -79,7 +80,11 @@
 
       <section class="page" id="profilePage">
         <div class="eyebrow">PREFERENCES</div><h1>Your <span>profile</span></h1>
-        <div class="panel forge-cloud-panel" id="forgeCloudPanel" aria-live="polite"><div class="field-label">FORGE ACCOUNT</div><p class="muted">Checking your account… Workouts save on this device while offline.</p></div>
+        <div class="panel forge-cloud-panel" id="forgeCloudPanel">
+          <div id="forgeCloudContent"><div class="field-label">FORGE ACCOUNT</div><p class="muted">Checking your account… Workouts save on this device while offline.</p></div>
+          <p class="forge-cloud-status" data-cloud-status id="forgeCloudStatus" role="status" aria-atomic="true"></p>
+          <p class="forge-cloud-status" id="forgeCloudError" role="alert" aria-atomic="true" data-type="error"></p>
+        </div>
         <div class="panel">
           <label class="field-label" for="userName">DISPLAY NAME</label><input id="userName" class="search" maxlength="30" placeholder="Your name">
           <label class="field-label" for="unitSelect">WEIGHT UNIT</label><select id="unitSelect" class="search"><option value="kg">Kilograms (kg)</option><option value="lb">Pounds (lb)</option></select>
@@ -94,7 +99,7 @@
           <label class="secondary full import-label">↑ IMPORT BACKUP<input type="file" id="importFile" accept=".json,application/json" hidden></label>
           <button class="danger full" id="resetBtn">RESET ALL APP DATA</button>
         </div>
-        <p class="tiny muted">FORGE · BUILD 30.1 · PRIVATE BY DESIGN</p>
+        <p class="tiny muted">FORGE · BUILD 30.2 · PRIVATE BY DESIGN</p>
       </section>
     </main>
 
@@ -121,6 +126,7 @@
   <script src="planner.js"></script>
   <script src="milestones.js"></script>
   <script src="performance.js"></script>
+  <script src="workout-finish.js"></script>
   <script src="training-tools.js"></script>
   <script src="coach-report.js"></script>
   <script src="forge-dialogs.js"></script>

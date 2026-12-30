@@ -2,9 +2,9 @@
 (function(){
  const $=s=>document.querySelector(s);
  const clean=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
- function entries(){
+ function entries(sessions=db.sessions){
   const rows=[];
-  (db.sessions||[]).forEach(session=>(session.exercises||[]).forEach(entry=>{
+  (sessions||[]).forEach(session=>(session.exercises||[]).forEach(entry=>{
    const ex=db.exercises.find(x=>x.id===entry.exerciseId);if(!ex)return;
    (entry.sets||[]).filter(set=>set.done&&set.type!=="Warm-up").forEach(set=>{
     const weight=Number(set.weight)||0,reps=Number(set.reps)||0;
@@ -25,6 +25,19 @@
   return grouped;
  }
  function quantityLabel(r){return r.reps+" "+(r.unit==="seconds"?(r.perSide?"sec/side":"sec"):(r.perSide?"reps/side":"reps"));}
+ // Compare the same exercise, unit and side convention as the progress page.
+ window.forgeSessionRecords=function(saved){
+  const prior=recordsFor(entries());
+  const current=recordsFor(entries([saved]));
+  const records=[];
+  for(const [key,track] of Object.entries(current)){
+   const best=track[track.length-1],old=prior[key]?.[prior[key].length-1];
+   if(!old||best.weight>old.weight||(best.weight===old.weight&&best.reps>old.reps)){
+    records.push({name:best.name,weight:best.weight,quantity:quantityLabel(best)});
+   }
+  }
+  return records;
+ };
  function renderCentre(){
   const page=$('#progressPage');if(!page)return;
   let panel=$('#performanceCentre');

@@ -450,7 +450,8 @@
    if(ids.has(exercise.id))throw Error("The backup contains duplicate exercise IDs.");
    ids.add(exercise.id);
   });
-  data.sessions.forEach(session=>{
+  const workouts=data.active==null?data.sessions:[...data.sessions,data.active];
+  workouts.forEach(session=>{
    if(!session||typeof session!=="object"||!Array.isArray(session.exercises))throw Error("A saved workout is missing its exercise list.");
    session.exercises.forEach(entry=>{
     if(!entry||typeof entry.exerciseId!=="string"||!Array.isArray(entry.sets))throw Error("A workout exercise entry is incomplete.");
@@ -468,10 +469,6 @@
   if(data.achievements!==undefined&&!Array.isArray(data.achievements))throw Error("The achievements list is invalid.");
   if(data.favourites!==undefined&&!Array.isArray(data.favourites))throw Error("The favourites list is invalid.");
   if(data.profile!==undefined&&(!data.profile||typeof data.profile!=="object"||Array.isArray(data.profile)))throw Error("The profile settings are invalid.");
-  if(data.active!==undefined&&data.active!==null){
-   if(typeof data.active!=="object"||!Array.isArray(data.active.exercises))throw Error("The active workout is invalid.");
-   data.active.exercises.forEach(entry=>{if(!entry||typeof entry.exerciseId!=="string"||!Array.isArray(entry.sets))throw Error("The active workout contains an incomplete exercise.");});
-  }
   return true;
  }
  window.forgeValidateData=data=>validateBackupFile({app:"FORGE",data});
@@ -494,16 +491,18 @@
  }
  $("#exportBtn").onclick=async()=>{
   try{
-   db.profile=db.profile||{};const previous=db.profile.lastExportedAt;
-   db.profile.lastExportedAt=new Date().toISOString();
-   const dataText=JSON.stringify(db),checksum=await sha256(dataText);
-   const object={app:"FORGE",version:2,exportedAt:new Date().toISOString(),checksum:checksum,data:JSON.parse(dataText)};
-   try{forgeStore.write(JSON.stringify(db));render();}
-   catch(error){db.profile.lastExportedAt=previous;throw Error("Could not update the export record. Check device storage.");}
+   // Export must work even when the device is too full to save another set.
+   // Capture before awaiting the checksum. Never write this copy back to storage.
+   const exportedAt=new Date().toISOString();
+   const dataText=JSON.stringify(db),data=JSON.parse(dataText);
+   const checksum=await sha256(dataText);
+   const object={app:"FORGE",version:checksum?2:1,exportedAt,checksum,data};
    const blob=new Blob([JSON.stringify(object,null,2)],{type:"application/json"});
    const url=URL.createObjectURL(blob),link=document.createElement("a");
    link.href=url;link.download="forge-backup-"+makeDateKey(new Date())+".json";link.click();
-   setTimeout(()=>URL.revokeObjectURL(url),1500);toast("Verified-format backup exported");
+   setTimeout(()=>URL.revokeObjectURL(url),1500);
+   try{localStorage.setItem("forge-last-export-v1",exportedAt);render();}catch{}
+   toast("Backup download requested");
   }catch(error){window.forgeAlert(error.message||"Backup export failed.",{title:"Backup couldn't be exported"});}
  };
  $("#importFile").onchange=async event=>{
@@ -511,12 +510,13 @@
   try{
    if(file.size>10*1024*1024)throw Error("This backup is larger than 10 MB and cannot be imported safely.");
    const object=JSON.parse(await file.text());validateBackupFile(object);
+   if(object.version===2&&!object.checksum)throw Error("The backup integrity check is missing.");
    if(object.checksum){
     const actual=await sha256(JSON.stringify(object.data));
     if(!actual)throw Error("This browser cannot verify the backup's integrity. Open FORGE in Safari and try again.");
     if(actual!==object.checksum)throw Error("The backup integrity check failed. The file may be incomplete or corrupted.");
    }
-   if(!await window.forgeConfirm("FORGE has checked the backup structure. Restoring it replaces local workouts and routines. Changes can sync to your connected account. A separate safety snapshot will be created first.",{title:"Restore verified backup?",confirmLabel:"RESTORE BACKUP",danger:true}))return;
+   if(!await window.forgeConfirm("FORGE has checked the backup structure. Restoring it replaces local workouts and routines. Changes can sync to your connected account. A separate safety snapshot will be created first.",{title:"Restore this backup?",confirmLabel:"RESTORE BACKUP",danger:true}))return;
    if(!createSnapshot("before-import",db))throw Error("FORGE could not create a safety snapshot because device storage may be full. Export your current backup and free some storage before restoring.");
    setDataSafely(object.data);toast("Backup validated and restored");
   }catch(error){await window.forgeAlert(error.message||"Could not import this backup.",{title:"Backup couldn't be restored"});}

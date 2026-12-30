@@ -119,7 +119,7 @@ function load(){try{const stored=JSON.parse(localStorage.getItem(KEY));return st
 // One route for every workout write, including offline edits and restores.
 // Reject a stale tab before it can overwrite the active tab's newer snapshot.
 const forgeStore=(()=>{
- let previous, blocked=false;
+ let previous, blocked=false, unsaved=false;
  try{
   previous=localStorage.getItem(KEY);
   if(previous!==null){
@@ -129,16 +129,26 @@ const forgeStore=(()=>{
  }catch{blocked=true;}
  function current(){return !blocked && localStorage.getItem(KEY)===previous;}
  function write(value,notify=true){
-  if(!current()){
-   toast(blocked?"Cannot read device data. The existing copy has been preserved.":"Workout data changed elsewhere. Reopen FORGE before editing.");
-   throw Error("Device data changed. Reopen FORGE to load the latest copy.");
+  try{
+   if(!current())throw Error("Device data changed. Reopen FORGE to load the latest copy.");
+   if(value===null)localStorage.removeItem(KEY);
+   else localStorage.setItem(KEY,value);
+  }catch(error){
+   if(notify){
+    unsaved=true;
+    setSyncNote("Changes not saved · Export a backup before leaving", "error");
+    window.dispatchEvent(new Event("forge-save-failed"));
+    toast("Could not save. Keep FORGE open and export a backup.");
+   }
+   throw error;
   }
-  if(value===null)localStorage.removeItem(KEY);
-  else localStorage.setItem(KEY,value);
+  const recovered=unsaved;
+  unsaved=false;
   previous=value;
+  if(recovered)setSyncNote("Saved on this device","waiting");
   if(notify)window.dispatchEvent(new Event("forge-save"));
  }
- return {current,write,canReset:false};
+ return {current,write,get unsaved(){return unsaved;},canReset:false};
 })();
 let db=load();
 function save(){forgeStore.write(JSON.stringify(db));render()}
@@ -150,9 +160,18 @@ function go(tab){$$(".page").forEach(p=>p.classList.toggle("active",p.id===tab+"
 $$(".tab").forEach(b=>b.addEventListener("click",()=>go(b.dataset.tab)));
 $$("[data-go]").forEach(b=>b.addEventListener("click",()=>go(b.dataset.go)));
 $("#profileBtn").onclick=()=>go("profile");
-$("#homeSync").onclick=()=>go("profile");
+$("#homeSync").onclick=()=>{
+ go("profile");
+ const target=$("#forgeCloudContent h2")||$("#forgeCloudPanel");
+ target.tabIndex=-1;
+ target.focus();
+};
 function setSyncNote(text,state){
- $$("[data-sync-note]").forEach(note=>{note.textContent=text;note.dataset.state=state;});
+ if(forgeStore.unsaved){text="Changes not saved · Export a backup before leaving";state="error";}
+ $$("[data-sync-note]").forEach(note=>{
+  if(note.textContent!==text)note.textContent=text;
+  note.dataset.state=state;
+ });
 }
 if(navigator.onLine===false)setSyncNote("Offline · Saved on this device","waiting");
 function weekDates(){let now=new Date(),day=(now.getDay()+6)%7,m=new Date(now);m.setDate(now.getDate()-day);return Array.from({length:7},(_,i)=>{let d=new Date(m);d.setDate(m.getDate()+i);return d})}
@@ -197,8 +216,65 @@ function renderHomeInsights(weekCount){
 function sessionCard(s){let sets=s.exercises.reduce((n,e)=>n+e.sets.filter(x=>x.done).length,0);return `<div class="item-card"><div><h3>${esc(s.name)}</h3><p>${s.date} · ${s.exercises.length} exercises · ${sets} sets</p></div><button class="mini-btn" data-session="${s.id}">VIEW</button></div>`}
 function renderExercises(){let q=($("#exerciseSearch")?.value||"").toLowerCase();let list=db.exercises.filter(e=>(e.name+" "+e.muscle+" "+e.equipment).toLowerCase().includes(q));$("#exerciseList").innerHTML=list.map(e=>`<div class="exercise-card" data-ex="${e.id}"><b>${esc(e.name)}</b><small>${e.muscle} · ${e.equipment}</small></div>`).join("");$$("[data-ex]").forEach(el=>el.onclick=()=>exerciseInfo(el.dataset.ex))}
 $("#exerciseSearch").oninput=renderExercises;
-function modal(html){$("#modalContent").innerHTML=html;$("#modalBackdrop").classList.remove("hidden")}
-function closeModal(){if(timerInterval){clearInterval(timerInterval);timerInterval=null;}$("#modalBackdrop").classList.add("hidden");$("#modalContent").innerHTML=""}
+let workoutOpener=null;
+function modal(html){
+ const root=$("#modalContent"), backdrop=$("#modalBackdrop");
+ if(backdrop.classList.contains("hidden"))workoutOpener=document.activeElement;
+ const previousId=root.contains(document.activeElement)?document.activeElement.id:null;
+ root.innerHTML=html;
+ backdrop.classList.remove("hidden");
+ const title=root.querySelector("#activeWorkoutTitle, #workoutSummaryTitle");
+ $(".app-shell").inert=!!title;
+ if(!title)return clearWorkoutDialog(root);
+ root.setAttribute("role","dialog");
+ root.setAttribute("aria-modal","true");
+ root.setAttribute("aria-labelledby","workoutStage "+title.id);
+ // Extensions rebuild the workout controls synchronously, including the round switch.
+ const focusWorkout=()=>{
+  if(!root.contains(title)||root.inert||backdrop.inert)return;
+  const previous=previousId&&document.getElementById(previousId);
+  const target=previous&&root.contains(previous)&&!previous.disabled?previous:title;
+  target.focus({preventScroll:true});
+ };
+ if(previousId&&title.id==="activeWorkoutTitle")queueMicrotask(focusWorkout);
+ else focusWorkout();
+}
+function clearWorkoutDialog(root){
+ root.removeAttribute("role");
+ root.removeAttribute("aria-modal");
+ root.removeAttribute("aria-labelledby");
+}
+function closeModal(){
+ if(timerInterval){clearInterval(timerInterval);timerInterval=null;}
+ const root=$("#modalContent"), workout=root.hasAttribute("aria-modal");
+ $("#modalBackdrop").classList.add("hidden");
+ $(".app-shell").inert=false;
+ root.innerHTML="";
+ if(workout){
+  clearWorkoutDialog(root);
+  if(workoutOpener?.isConnected)workoutOpener.focus({preventScroll:true});
+  if(document.activeElement===document.body)$(".tab.active")?.focus({preventScroll:true});
+ }
+ workoutOpener=null;
+}
+$("#modalContent").addEventListener("keydown",event=>{
+ const root=event.currentTarget;
+ if(!root.hasAttribute("aria-modal")||event.defaultPrevented||event.isComposing)return;
+ if(event.key==="Escape"){
+  event.preventDefault();
+  closeModal();
+ }else if(event.key==="Tab"){
+  const controls=[...root.querySelectorAll("button,input,select,textarea,a[href],[tabindex]")].filter(
+   el=>el.tabIndex>=0&&!el.disabled&&el.getClientRects().length);
+  const first=controls[0],last=controls.at(-1);
+  if(!first)return;
+  if(event.shiftKey&&(document.activeElement===first||document.activeElement.tabIndex<0)){
+   event.preventDefault();last.focus();
+  }else if(!event.shiftKey&&document.activeElement===last){
+   event.preventDefault();first.focus();
+  }
+ }
+});
 $("#modalBackdrop").addEventListener("click",e=>{if(e.target.id==="modalBackdrop")closeModal()});
 function routineModal(rid){let r=db.routines.find(x=>x.id===rid),chosen=r?[...r.exercises]:[];modal(`<h2>${r?"Edit routine":"New routine"}</h2><label>ROUTINE NAME</label><input id="routineName" maxlength="50" value="${esc(r?.name||"")} " placeholder="e.g. Upper body"><label>ADD EXERCISES</label><input id="routineSearch" placeholder="Search exercise library"><div id="routineChoices" class="stack"></div><div class="section-heading"><h2>Selected (${chosen.length})</h2></div><div id="chosenExercises" class="stack"></div><button class="primary full" id="saveRoutine">SAVE ROUTINE</button><button class="secondary full" id="cancelModal">CANCEL</button>`);
  const update=()=>{$("#routineChoices").innerHTML=db.exercises.filter(e=>e.name.toLowerCase().includes($("#routineSearch").value.toLowerCase())&&!chosen.includes(e.id)).slice(0,8).map(e=>`<div class="item-card"><div><h3>${esc(e.name)}</h3><p>${e.muscle}</p></div><button class="mini-btn" data-addex="${e.id}">ADD</button></div>`).join("");$$("[data-addex]").forEach(b=>b.onclick=()=>{chosen.push(b.dataset.addex);update()});$("#chosenExercises").innerHTML=chosen.map((x,i)=>{let e=db.exercises.find(z=>z.id===x);return `<div class="item-card"><div><h3>${esc(e?.name||"Exercise")}</h3></div><button class="mini-btn" data-rmex="${i}">REMOVE</button></div>`}).join("")||'<div class="empty">Add exercises to your routine.</div>';$$("[data-rmex]").forEach(b=>b.onclick=()=>{chosen.splice(+b.dataset.rmex,1);update()})};$("#routineSearch").oninput=update;update();
@@ -294,11 +370,15 @@ function openChangeExercisePicker(exerciseIndex){
  search.oninput=draw;
  draw();
 }
-function renderSessionModal(restoreScrollTop){let s=db.active;if(!s)return;const sessionScrollTop=Number.isFinite(restoreScrollTop)?restoreScrollTop:($("#modalContent")?.scrollTop||0);modal(`<div class="eyebrow">ACTIVE SESSION</div><h2>${esc(s.name)}</h2><p class="muted">Started ${new Date(s.started).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}. Your changes save automatically.</p><div id="activeExercises"></div><button class="secondary full" id="addSessionExercise">＋ ADD EXERCISE</button><button class="primary full" id="finishSession">FINISH WORKOUT</button><button class="danger full" id="cancelSession">CANCEL WORKOUT</button>`);
+function renderSessionModal(restoreScrollTop){let s=db.active;if(!s)return;const sessionScrollTop=Number.isFinite(restoreScrollTop)?restoreScrollTop:($("#modalContent")?.scrollTop||0);modal(`<div class="eyebrow" id="workoutStage">ACTIVE SESSION</div><h2 id="activeWorkoutTitle" tabindex="-1">${esc(s.name)}</h2><p class="muted">Started ${new Date(s.started).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"})}. Your changes save automatically.</p><div id="activeExercises"></div><button class="secondary full" id="addSessionExercise">＋ ADD EXERCISE</button><button class="primary full" id="finishSession">FINISH WORKOUT</button><button class="danger full" id="cancelSession">CANCEL WORKOUT</button>`);
  const draw=()=>{let wrap=$("#activeExercises");wrap.innerHTML=s.exercises.map((e,i)=>{let ex=db.exercises.find(x=>x.id===e.exerciseId);return `<div class="panel" style="margin:12px 0"><div class="section-heading"><h2>${esc(ex?.name||"Exercise")}</h2><div class="row" style="gap:8px;align-items:center"><button class="text-btn" data-change-exercise="${i}">CHANGE</button><button class="text-btn" data-addset="${i}">＋ SET</button></div></div><div class="set-row"><small>SET</small><small>WEIGHT (${db.profile.unit})</small><small>REPS</small><small>✓</small></div>${e.sets.map((set,j)=>`<div class="set-row"><span>${j+1}</span><input type="number" min="0" step="0.5" placeholder="0" value="${esc(set.weight)}" data-weight="${i}-${j}"><input type="number" min="0" step="1" placeholder="0" value="${esc(set.reps)}" data-reps="${i}-${j}"><input type="checkbox" ${set.done?"checked":""} data-done="${i}-${j}" aria-label="Set completed"></div>`).join("")}<p class="muted" style="font-size:10px">Previous: ${previousFor(e.exerciseId)}</p></div>`}).join("")||'<div class="empty workout-empty-state"><b>Your workout is empty</b><span>Add exercises to build this session.</span></div>';$$("[data-weight]").forEach(x=>{const saveValue=()=>{let [i,j]=x.dataset.weight.split("-").map(Number);if(s.exercises[i]?.sets[j]){s.exercises[i].sets[j].weight=x.value;persistActive()}};x.oninput=saveValue;x.onchange=saveValue});$$("[data-reps]").forEach(x=>{const saveValue=()=>{let [i,j]=x.dataset.reps.split("-").map(Number);if(s.exercises[i]?.sets[j]){s.exercises[i].sets[j].reps=x.value;persistActive()}};x.oninput=saveValue;x.onchange=saveValue});$$("[data-done]").forEach(x=>x.onchange=()=>{let [i,j]=x.dataset.done.split("-").map(Number);s.exercises[i].sets[j].done=x.checked;persistActive();if(x.checked&&db.profile.autoTimer)startRestTimer()});$$("[data-addset]").forEach(x=>x.onclick=()=>{const sets=s.exercises[+x.dataset.addset].sets,previous=sets[sets.length-1]||{};sets.push({weight:"",reps:"",target:previous.target||"",unit:previous.unit||"reps",perSide:!!previous.perSide,note:previous.note||"",done:false,type:"Working"});persistActive();renderSessionModal()});$$("[data-change-exercise]").forEach(x=>x.onclick=()=>openChangeExercisePicker(+x.dataset.changeExercise))};draw();
- $("#modalContent").scrollTop=sessionScrollTop;
+ // Restore only once the extension panels have been inserted.
+ const currentWrap=$("#activeExercises");
+ queueMicrotask(()=>{
+  if(currentWrap===$("#activeExercises"))$("#modalContent").scrollTop=sessionScrollTop;
+ });
  $("#addSessionExercise").onclick=()=>openSessionExercisePicker();
- $("#finishSession").onclick=async()=>{let sets=s.exercises.reduce((n,e)=>n+e.sets.filter(x=>x.done).length,0);if(!sets&&!await window.forgeConfirm("You have not marked any sets as complete. Do you still want to save this workout?",{title:"Finish without completed sets?",confirmLabel:"FINISH ANYWAY"}))return;db.sessions.push({id:s.id,name:s.name,date:dateKey(),started:s.started,ended:Date.now(),feedback:s.feedback||"",intensity:Number.isFinite(Number(s.intensity))&&s.intensity!==null?Number(s.intensity):null,notes:s.notes||"",warmupDone:!!s.warmupDone,cooldownDone:!!s.cooldownDone,exercises:JSON.parse(JSON.stringify(s.exercises))});db.active=null;save();closeModal();toast("Workout saved. Great work!")};
+ $("#finishSession").onclick=()=>window.forgeFinishWorkout(s);
  $("#cancelSession").onclick=async()=>{if(await window.forgeConfirm("This session and its unsaved entries will be discarded. This cannot be undone.",{title:"Cancel this workout?",confirmLabel:"DISCARD WORKOUT",danger:true})){db.active=null;save();closeModal()}};
 }
 function persistActive(){forgeStore.write(JSON.stringify(db))}
@@ -326,9 +406,7 @@ const achievementDefs=[{id:"first",name:"First Forge",desc:"Complete your first 
 function updateAchievements(){achievementDefs.forEach(a=>{if(a.test()&&!db.achievements.includes(a.id))db.achievements.push(a.id)})}
 $("#scheduleBtn").onclick=()=>{if(!db.routines.length)return toast("Create a routine first");modal(`<h2>Schedule workout</h2><label>ROUTINE</label><select id="scheduleRoutine">${db.routines.map(r=>`<option value="${r.id}">${esc(r.name)}</option>`).join("")}</select><label>DATE</label><input type="date" id="scheduleDate" value="${dateKey()}"><button class="primary full" id="saveSchedule">ADD TO PLANNER</button>`);$("#saveSchedule").onclick=()=>{db.schedule.push({id:id(),routineId:$("#scheduleRoutine").value,date:$("#scheduleDate").value});save();closeModal();toast("Workout scheduled")}};
 $("#saveProfile").onclick=()=>{db.profile.name=$("#userName").value.trim();db.profile.unit=$("#unitSelect").value;db.profile.autoTimer=$("#autoTimer").checked;db.profile.restDuration=Math.min(600,Math.max(15,Number($("#restDuration").value)||90));save();toast("Preferences saved")};
-$("#exportBtn").onclick=()=>{let blob=new Blob([JSON.stringify({app:"FORGE",version:1,exportedAt:new Date().toISOString(),data:db},null,2)],{type:"application/json"});let a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=`forge-backup-${dateKey()}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);toast("Backup exported")};
- $("#importFile").onchange=async e=>{let f=e.target.files[0];if(!f)return;try{let obj=JSON.parse(await f.text());if(obj.app!=="FORGE"||!obj.data||!Array.isArray(obj.data.sessions)||!Array.isArray(obj.data.exercises))throw Error("Invalid backup");if(!await window.forgeConfirm("Restoring this backup will replace the workout data currently stored on this device.",{title:"Restore this backup?",confirmLabel:"RESTORE BACKUP",danger:true})){e.target.value="";return;}db=normalizeDatabase(obj.data);save();toast("Backup restored")}catch(err){await window.forgeAlert("Could not import this backup: "+err.message,{title:"Backup couldn't be restored"})}e.target.value=""};
- $("#resetBtn").onclick=async()=>{if(await window.forgeConfirm("This permanently deletes your workouts, routines, progress and programme data stored on this device. Export a backup first if you want to keep it.",{title:"Delete all FORGE data?",confirmLabel:"DELETE ALL DATA",danger:true})){db=fresh();save();toast("App data reset")}};
+// Backup, restore and reset actions are bound in forge-upgrades.js.
 function openSavedSession(sessionId){
  const s=db.sessions.find(x=>x.id===sessionId);
  if(!s){toast("Workout not found");return;}
@@ -358,18 +436,22 @@ if("serviceWorker"in navigator&&location.protocol.startsWith("http")){
  document.addEventListener("pointerdown",markInteraction,{once:true,capture:true});
  document.addEventListener("keydown",markInteraction,{once:true,capture:true});
  function flushVisibleWorkout(){
-  if(!db.active)return true;
+  if(!db.active)return !forgeStore.unsaved;
   const apply=(selector,attribute,field)=>{
    document.querySelectorAll(selector).forEach(input=>{
     const parts=String(input.dataset[attribute]||"").split("-").map(Number),i=parts[0],j=parts[1];
     const set=db.active?.exercises?.[i]?.sets?.[j];if(set)set[field]=input.value;
    });
   };
-  apply("[data-weight]","weight","weight");
-  apply("[data-reps]","reps","reps");
+  // In round view the hidden list contains stale inputs from other rounds.
+  // The live model already includes all edits from their input handlers.
+  if(!db.active.roundView){
+   apply("[data-weight]","weight","weight");
+   apply("[data-reps]","reps","reps");
+  }
   apply("[data-circuit-weight]","circuitWeight","weight");
   apply("[data-circuit-quantity]","circuitQuantity","reps");
-  document.querySelectorAll("[data-done]").forEach(input=>{
+  if(!db.active.roundView)document.querySelectorAll("[data-done]").forEach(input=>{
    const [i,j]=input.dataset.done.split("-").map(Number),set=db.active?.exercises?.[i]?.sets?.[j];if(set)set.done=input.checked;
   });
   document.querySelectorAll("[data-circuit-done]").forEach(input=>{

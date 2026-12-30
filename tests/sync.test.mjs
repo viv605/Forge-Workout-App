@@ -32,7 +32,10 @@ async function setup(local, remote, binding, signed = true, offlineBoot = false,
   };
   const timers = new Map(), nodes = new Map(), events = {};
   const element = () => ({
-    dataset:{}, children:[], querySelector:find, querySelectorAll:()=>[],
+    dataset:{}, children:[], textContent:"", querySelectorAll:()=>[],
+    querySelector(id){const child=find(id);child.parent=this;return child;},
+    contains(node){return node?.parent===this;},
+    focus(){state.focused=this;},
     addEventListener(event,fn) {this["on" + event] = fn;},
     appendChild(child) {this.children.push(child);}
   });
@@ -78,11 +81,11 @@ async function setup(local, remote, binding, signed = true, offlineBoot = false,
     addEventListener:(name,fn)=>events[name]=fn,
     dispatchEvent:event=>events[event.type]?.(event),
     location:{reload:()=>state.reloads++},
-    forgeConfirm:async()=>true,forgeAlert:async()=>state.alerted=true
+    forgeConfirm:async(msg,opts)=>{state.prompt=opts;return !state.cancel;},forgeAlert:async()=>state.alerted=true
   };
   const ctx=vm.createContext({
     offlineBoot,localStorage:storage, navigator:{onLine:true},window,Event,engine,client,
-    document:{getElementById:find,createElement:element,addEventListener(){},visibilityState:"visible"},
+    document:{get activeElement(){return state.focused;},getElementById:find,createElement:element,addEventListener(){},visibilityState:"visible"},
     setTimeout(fn){timers.set(fn,fn);return fn;},clearTimeout:id=>timers.delete(id),
     setInterval(){},clearInterval(){},toast(){},$:find,
     setSyncNote:(message,status)=>Object.assign(state,{message,status})
@@ -330,4 +333,169 @@ test("a damaged local copy is preserved instead of syncing a fresh database",asy
   assert.throws(()=>t.save(fixture()),/Device data changed/);
   assert.deepEqual(t.local(),{damaged:true});
   assert.equal(t.writes.length,0);
+});
+test("full storage cannot report success, sign out, or discard unsaved changes",async()=>{
+  const t=await setup(fixture("a"),fixture("a"));
+  t.full=key;
+  assert.throws(()=>t.save(fixture("a","b")),/Storage full/);
+  assert.equal(t.status,"error");
+  await t.syncNow();
+  assert.equal(t.status,"error");
+  await t.signOut();
+  assert.ok(t.forgeStore.unsaved);
+  assert.equal(t.store.has(owner),true);
+  assert.equal(t.reloads,0);
+  t.full=null;
+  t.save(fixture("a","b"));
+  await t.tick();
+  assert.equal(t.status,"ok");
+  assert.deepEqual(ids(t.row.data),["a","b"]);
+});
+test("review distinguishes histories with equal counts and escapes names",async()=>{
+  const local=fixture("a","b"),remote=fixture("a","c");
+  local.sessions[1].name="My <press> workout";
+  remote.sessions[1].name="Cloud session";
+  const t=await setup(local,remote);
+  const html=t.find("forgeCloudContent").innerHTML;
+  assert.match(html,/My &lt;press&gt; workout/);
+  assert.match(html,/Cloud session/);
+  assert.doesNotMatch(html,/<press>/);
+  assert.equal(t.writes.length,0);
+});
+test("sync review uses singular and plural labels for checked sets",async()=>{
+  const local=fixture("a"),remote=fixture("b");
+  local.sessions[0].exercises=[{exerciseId:"press",sets:[{done:true},{done:false}]}];
+  remote.sessions[0].exercises=[{exerciseId:"curl",sets:[{done:true},{done:true}]}];
+  const t=await setup(local,remote);
+  const html=t.find("forgeCloudContent").innerHTML;
+  assert.match(html,/\b1 set checked\b/);
+  assert.match(html,/\b2 sets checked\b/);
+  assert.equal(t.writes.length,0);
+});
+test("invalid sets in a remote active workout do not replace local history",async()=>{
+  const broken={...fixture("a"),active:{id:"draft",exercises:[{exerciseId:"press",sets:[null]}]}};
+  const t=await setup(fixture("a"),broken);
+  assert.equal(t.status,"error");
+  assert.equal(t.writes.length,0);
+  assert.equal(t.local().active,null);
+});
+
+test("sync choices describe the risk and name the destination before replacing either copy",async()=>{
+  const local=fixture("a"),remote=fixture("b");
+  local.active={id:"device",exercises:[]};
+  remote.active={id:"cloud",exercises:[]};
+  const t=await setup(local,remote);
+  const html=t.find("forgeCloudContent").innerHTML;
+  assert.match(html,/id="forgeMergeHelp">[^<]*Both copies have an active workout/);
+  assert.match(html,/id="forgeReplaceHelp">Only use this to discard/);
+  assert.equal(html.match(/aria-describedby="forgeMergeHelp"/g).length,2);
+  assert.equal(html.match(/aria-describedby="forgeReplaceHelp"/g).length,2);
+  t.cancel=true;
+  await t.click("forgeUseCloud");
+  assert.equal(t.prompt.confirmLabel,"REPLACE DEVICE COPY");
+  await t.click("forgeUseDevice");
+  assert.equal(t.prompt.confirmLabel,"REPLACE CLOUD COPY");
+  assert.equal(t.writes.length,0);
+  assert.deepEqual(t.local(),local);
+});
+test("refresh restores focus inside review but leaves a workout alone",async()=>{
+  const t=await setup(fixture("a"),fixture("b"));
+  assert.equal(t.focused,undefined);
+  t.find("#forgeRefresh").focus();
+  await t.click("forgeRefresh");
+  assert.equal(t.focused,t.find("h2"));
+  assert.equal(t.focused.tabIndex,-1);
+  const outside=t.find("#finishSession");
+  outside.focus();
+  await t.events.online();
+  assert.equal(t.focused,outside);
+  t.find("#forgeUseDevice").focus();
+  t.row={...row(fixture("c")),updated_at:version(2)};
+  await t.click("forgeUseDevice");
+  assert.equal(t.focused,t.find("h2"));
+  assert.match(t.find("forgeCloudStatus").textContent,/Data changed/);
+  assert.equal(t.writes.length,0);
+});
+test("sync errors use a dedicated alert and clear after retry",async()=>{
+  const page=source("index.html");
+  assert.match(page,/id="forgeCloudStatus" role="status" aria-atomic="true"/);
+  assert.match(page,/id="forgeCloudError" role="alert" aria-atomic="true"/);
+  assert.doesNotMatch(page,/<div[^>]*id="forgeCloudPanel"[^>]*aria-live/);
+  const t=await setup(fixture("a"),fixture("b"));
+  const status=t.find("forgeCloudStatus"),error=t.find("forgeCloudError");
+  assert.match(status.textContent,/Review copies/);
+  const choice=t.find("#forgeUseDevice");
+  choice.focus();
+  t.full=backup;
+  await t.click("forgeUseDevice");
+  assert.equal(status.textContent,"");
+  assert.equal(error.textContent,"Storage full");
+  assert.equal(t.focused,choice);
+  assert.equal(t.writes.length,0);
+  t.full=null;
+  await t.click("forgeUseDevice");
+  assert.equal(error.textContent,"");
+  assert.match(status.textContent,/Synced/);
+  assert.equal(t.focused,t.find("h2"));
+});
+
+test("a write acknowledgement without matching cloud workouts cannot report Synced",async()=>{
+  const t=await setup(fixture("a"),fixture("a"));
+  const prior=t.store.get(owner);
+  t.save(fixture("a","new"));
+  t.onRead=()=>{if (t.writes.length) t.row.data=fixture("a");};
+  await t.tick();
+  assert.equal(t.status,"error");
+  assert.match(t.find("forgeCloudError").textContent,/verify/i);
+  assert.equal(t.store.get(owner),prior);
+  assert.deepEqual(ids(t.local()),["a","new"]);
+  assert.equal(t.reloads,0);
+  await t.click("forgeSyncNow");
+  assert.equal(t.status,"review");
+  assert.match(t.find("forgeCloudContent").innerHTML,/Workout history differs/);
+  assert.equal(t.writes.length,1);
+});
+test("a completed workout saved during verification is queued and counted on the next sync",async()=>{
+  const t=await setup(fixture("a"),fixture("a"));
+  t.save(fixture("a","b"));
+  t.onRead=()=>{
+    if (!t.writes.length) return;
+    t.onRead=null;
+    const newer=fixture("a","b","c");
+    newer.sessions[2].date="2026-12-29";
+    t.save(newer);
+  };
+  await t.tick();
+  assert.equal(t.status,"waiting");
+  assert.deepEqual(ids(t.local()),["a","b","c"]);
+  await t.tick();
+  assert.deepEqual(ids(t.row.data),["a","b","c"]);
+  assert.equal(t.status,"ok");
+  assert.match(t.message,/3 workouts/);
+  assert.match(t.message,/2026-12-29/);
+});
+test("verification interrupted by sign-out leaves both device history and binding intact",async()=>{
+  const t=await setup(fixture("a"),fixture("b"));
+  const before=t.store.get(owner);
+  t.onRead=()=>{if(t.writes.length)t.authEvent("SIGNED_OUT");};
+  await t.click("forgeMergeData");
+  assert.deepEqual(ids(t.local()),["a"]);
+  assert.equal(t.store.get(owner),before);
+  assert.equal(t.reloads,0);
+  assert.notEqual(t.status,"ok");
+});
+test("upgrading with an extra phone workout keeps it until the user merges and verifies both copies",async()=>{
+  const t=await setup(fixture("a","b","c"),fixture("a","b"));
+  assert.equal(t.status,"review");
+  const html=t.find("forgeCloudContent").innerHTML;
+  assert.match(html,/Check this device first/);
+  assert.match(html,/Workout history differs/);
+  assert.match(html,/Device · 1 new or different/);
+  assert.equal(t.writes.length,0);
+  await t.click("forgeMergeData");
+  assert.deepEqual(ids(t.row.data),["a","b","c"]);
+  assert.deepEqual(ids(t.local()),["a","b","c"]);
+  assert.equal(t.status,"ok");
+  assert.match(t.message,/3 workouts/);
+  assert.deepEqual(ids(JSON.parse(t.store.get(backup)).cloud),["a","b"]);
 });

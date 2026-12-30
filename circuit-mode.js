@@ -77,6 +77,7 @@
    const ex=db.exercises.find(entry=>entry.id===item.entry.exerciseId);
    const set=item.set;
    const quantityName=quantityLabel(set);
+   const context=", "+escape(ex?.name||"Exercise "+(item.index+1))+", round "+(roundIndex+1);
    const target=targetText(set);
    const note=set.note&&!/^(each side|each leg|seconds each side)$/i.test(set.note)?'<p class="circuit-exercise-note">'+escape(set.note)+'</p>':'';
    const warmup=set.type==="Warm-up";
@@ -84,10 +85,10 @@
     '<div class="circuit-exercise-heading"><span class="circuit-exercise-number">'+String(position+1).padStart(2,"0")+'</span><div class="circuit-exercise-title"><h3>'+escape(ex?.name||"Exercise")+'</h3><small>'+escape(ex?.muscle||"Exercise")+(warmup?' · WARM-UP':'')+'</small></div><span class="circuit-status">'+(set.done?'DONE':'UP NEXT')+'</span></div>'+
     '<p class="circuit-target">'+escape(target)+'</p>'+note+
     '<div class="circuit-input-grid">'+
-     '<label>LOAD ('+escape(db.profile.unit||"kg")+')<input type="number" min="0" step="0.5" inputmode="decimal" placeholder="Optional" value="'+escape(set.weight||"")+'" data-circuit-weight="'+item.index+'-'+roundIndex+'" '+(session.pausedAt?'disabled':'')+'></label>'+
-     '<label>'+escape(quantityName)+'<input type="number" min="0" step="1" inputmode="numeric" placeholder="'+escape(set.target||"")+'" value="'+escape(set.reps||"")+'" data-circuit-quantity="'+item.index+'-'+roundIndex+'" '+(session.pausedAt?'disabled':'')+'></label>'+
+     '<label>LOAD ('+escape(db.profile.unit||"kg")+')<input type="number" min="0" step="0.5" inputmode="decimal" placeholder="Optional" value="'+escape(set.weight||"")+'" aria-label="Load ('+escape(db.profile.unit||"kg")+')'+context+'" data-circuit-weight="'+item.index+'-'+roundIndex+'" '+(session.pausedAt?'disabled':'')+'></label>'+
+     '<label>'+escape(quantityName)+'<input type="number" min="0" step="1" inputmode="numeric" placeholder="'+escape(set.target||"")+'" value="'+escape(set.reps||"")+'" aria-label="'+escape(quantityName)+context+'" data-circuit-quantity="'+item.index+'-'+roundIndex+'" '+(session.pausedAt?'disabled':'')+'></label>'+
     '</div>'+
-    '<label class="circuit-complete"><input type="checkbox" data-circuit-done="'+item.index+'-'+roundIndex+'" '+(set.done?'checked':'')+' '+(session.pausedAt?'disabled':'')+'><span><b>Set completed</b><small>Mark this set when you have finished it.</small></span></label>'+
+    '<label class="circuit-complete"><input type="checkbox" aria-label="Set completed'+context+'" data-circuit-done="'+item.index+'-'+roundIndex+'" '+(set.done?'checked':'')+' '+(session.pausedAt?'disabled':'')+'><span><b>Set completed</b><small>Mark this set when you have finished it.</small></span></label>'+
     '<button type="button" class="mini-btn circuit-guide" data-circuit-guide="'+escape(item.entry.exerciseId)+'">HOW TO DO IT</button>'+
     '<button type="button" class="mini-btn circuit-remove" data-circuit-remove="'+item.index+'" '+(session.pausedAt?'disabled':'')+'>REMOVE EXERCISE</button>'+
    '</article>';

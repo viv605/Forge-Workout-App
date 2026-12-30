@@ -51,7 +51,9 @@
  function startTargetTimer(button,seconds,perSide){
   if(activeCountdown){clearInterval(activeCountdown);activeCountdown=null;}
   const end=Date.now()+seconds*1000;button.disabled=true;
-  const tick=()=>{const left=Math.max(0,Math.ceil((end-Date.now())/1000));button.textContent=left+"s";
+  const tick=()=>{
+   if(!button.isConnected){clearInterval(activeCountdown);activeCountdown=null;return;}
+   const left=Math.max(0,Math.ceil((end-Date.now())/1000));button.textContent=left+"s";
    if(left<=0){clearInterval(activeCountdown);activeCountdown=null;button.disabled=false;button.textContent="REPEAT TIMER";toast(perSide?"Time complete — repeat on the other side if prescribed":"Target time complete");if(navigator.vibrate)navigator.vibrate([120,70,120]);}
   };
   tick();activeCountdown=setInterval(tick,250);
@@ -61,7 +63,15 @@
   checklist.innerHTML='<div class="section-heading"><h2>Session prep & rating</h2><span>OPTIONAL</span></div><div class="session-check-grid"><label><input type="checkbox" id="forgeWarmup" '+(session.warmupDone?"checked":"")+'><span><b>Warm-up</b><small>Complete your coach-recommended warm-up</small></span></label><label><input type="checkbox" id="forgeCooldown" '+(session.cooldownDone?"checked":"")+'><span><b>Cool-down</b><small>Complete your usual cool-down</small></span></label></div><div class="session-intensity"><div class="session-intensity-heading"><label class="field-label" for="forgeSessionIntensity">SESSION INTENSITY (RPE)</label><b id="forgeIntensityValue">'+(Number.isFinite(Number(session.intensity))&&session.intensity!==null?Number(session.intensity)+"/10":"Not rated")+'</b></div><input id="forgeSessionIntensity" type="range" min="1" max="10" step="1" value="'+(Number.isFinite(Number(session.intensity))&&session.intensity!==null?Number(session.intensity):5)+'" aria-describedby="forgeIntensityScale"><div class="session-intensity-scale" id="forgeIntensityScale"><span>1 · Very easy</span><span>5 · Moderate</span><span>10 · Extremely hard</span></div><small class="muted">Rate how demanding the whole session felt. This is effort, not pain — stop and tell your coach if something hurts.</small></div><label class="field-label" for="forgeSessionNote">SESSION NOTES</label><textarea id="forgeSessionNote" rows="2" placeholder="Anything useful to remember?">'+esc(session.notes||"")+'</textarea>';
   root.insertBefore(checklist,wrap);
   const intensity=$("#forgeSessionIntensity"),intensityValue=$("#forgeIntensityValue");
-  if(intensity){intensity.oninput=()=>{session.intensity=Number(intensity.value);if(intensityValue)intensityValue.textContent=session.intensity+"/10";saveActive();};}
+  if(intensity){
+   intensity.setAttribute("aria-valuetext",intensityValue.textContent);
+   intensity.oninput=()=>{
+    session.intensity=Number(intensity.value);
+    intensityValue.textContent=session.intensity+"/10";
+    intensity.setAttribute("aria-valuetext",intensityValue.textContent);
+    saveActive();
+   };
+  }
   $("#forgeWarmup").onchange=e=>{session.warmupDone=e.target.checked;saveActive();};
   $("#forgeCooldown").onchange=e=>{session.cooldownDone=e.target.checked;saveActive();};
   $("#forgeSessionNote").oninput=e=>{session.notes=e.target.value;saveActive();};
@@ -74,11 +84,6 @@
     if(labels[2])labels[2].textContent=unitLabel(sample);
     if(labels.length<6){const type=document.createElement("small");type.textContent="TYPE";head.appendChild(type);}
    }
-   card.querySelectorAll("[data-reps]").forEach(input=>{
-    const parts=input.dataset.reps.split("-").map(Number),set=sets[parts[1]]||{};
-    input.placeholder=set.target||set.reps||"0";
-    input.setAttribute("aria-label",unitLabel(set));
-   });
    const target=document.createElement("p");target.className="session-target-hint";
    target.textContent="TARGET · "+(sample.note&&/\d/.test(sample.note)?sample.note:targetLabel(sample));
    const heading=card.querySelector(".section-heading");
@@ -105,14 +110,24 @@
    }
    const note=document.createElement("div");note.className="exercise-session-note";
    note.innerHTML='<label class="field-label">EXERCISE NOTES</label><textarea rows="1" placeholder="Technique cue or something to remember">'+esc(entry.exerciseNote||"")+'</textarea>';
-   const noteInput=note.querySelector("textarea");noteInput.oninput=()=>{entry.exerciseNote=noteInput.value;saveActive();};
+   const noteInput=note.querySelector("textarea");
+   noteInput.setAttribute("aria-label","Exercise notes, "+(ex?.name||"Exercise "+(i+1)));
+   noteInput.oninput=()=>{entry.exerciseNote=noteInput.value;saveActive();};
    card.appendChild(note);
    card.querySelectorAll(".set-row").forEach((row,j)=>{
     if(j===0)return;
     const input=row.querySelector("[data-weight]");if(!input)return;
-    const coords=input.dataset.weight.split("-").map(Number),set=sets[coords[1]]||{};
+    const set=sets[j-1]||{},name=ex?.name||"Exercise "+(i+1);
+    const context=", "+name+", set "+j;
+    const quantity=row.querySelector("[data-reps]");
+    quantity.placeholder=set.target||set.reps||"0";
+    input.setAttribute("aria-label","Weight ("+db.profile.unit+")"+context);
+    quantity.setAttribute("aria-label",unitLabel(set)+context);
+    row.querySelector("[data-done]").setAttribute("aria-label","Set completed"+context);
+    row.querySelector(".set-remove-btn")?.setAttribute("aria-label","Remove set "+j+", "+name);
     if(!row.querySelector(".set-kind-btn")){
      const kind=document.createElement("button");kind.type="button";kind.className="set-kind-btn"+(set.type==="Warm-up"?" is-warmup":"");kind.textContent=set.type==="Warm-up"?"WARM-UP":"WORKING";
+     kind.setAttribute("aria-label",kind.textContent+" set type"+context);
      kind.onclick=()=>{set.type=set.type==="Warm-up"?"Working":"Warm-up";saveActive();renderSessionModal();};
      row.appendChild(kind);
     }
@@ -136,11 +151,6 @@
    }
   });
   if(session.pausedAt)root.querySelectorAll(".set-kind-btn,.target-timer,.session-exercise-actions button,.session-substitution button,.session-substitution select,.exercise-session-note textarea,.session-prep-tools input,.session-prep-tools select,.session-prep-tools textarea").forEach(el=>el.disabled=true);
-  const finish=$("#finishSession");
-  if(finish&&!finish.dataset.forgeWrapped){
-   const original=finish.onclick;finish.dataset.forgeWrapped="1";
-   finish.onclick=()=>{session.warmupDone=$("#forgeWarmup")?.checked||false;session.cooldownDone=$("#forgeCooldown")?.checked||false;session.intensity=Number.isFinite(Number(session.intensity))&&session.intensity!==null?Number(session.intensity):null;session.notes=$("#forgeSessionNote")?.value||"";saveActive();if(activeCountdown){clearInterval(activeCountdown);activeCountdown=null;}if(original)return original();};
-  }
  }
  const baseSessionModal=renderSessionModal;
  renderSessionModal=function(...args){baseSessionModal(...args);const root=$("#modalContent"),wrap=$("#activeExercises");if(db.active&&root&&wrap)addSessionTools(root,wrap,db.active);};

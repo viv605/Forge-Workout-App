@@ -669,3 +669,13 @@ button{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .forge-sync-note[data-state="review"],.forge-sync-note[data-state="waiting"]{color:#f9ce78}
 .forge-sync-note[data-state="error"],#forgeSyncLabel[data-state="error"]{color:#ff9393}
 .forge-cloud-choice button+button{margin-top:9px}
+
+/* Workout review and cloud recovery */
+#modalContent[role="dialog"] :focus-visible,
+#forgeCloudPanel :focus-visible,#forgeCloudPanel:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.forge-dialog-card{max-height:100%;overflow-y:auto}
+.forge-dialog-cancel[hidden]+.forge-dialog-confirm{grid-column:1/-1}
+.forge-cloud-status:empty{min-height:0;margin:0}
+#workoutSummaryTitle~.stats-grid .stat-card{padding:clamp(9px,3vw,15px)}
+#workoutSummaryTitle~.stats-grid strong{font-size:clamp(21px,6.6vw,29px);overflow-wrap:anywhere}
+.forge-cloud-choice p,.forge-sync-note,#workoutSummaryTitle{overflow-wrap:anywhere}
